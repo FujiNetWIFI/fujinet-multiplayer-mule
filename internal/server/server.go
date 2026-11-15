@@ -57,13 +57,30 @@ func (s *Server) Table(id string) *Table {
 func (s *Server) Run(interval time.Duration, stop <-chan struct{}) {
 	tk := time.NewTicker(interval)
 	defer tk.Stop()
+	// The lobby only hears about a table when it changes, so without this a
+	// table nobody has joined yet is never listed: post every table now and
+	// then, so the game shows up with 0 players.
+	hb := time.NewTicker(LobbyHeartbeat)
+	defer hb.Stop()
+	s.notifyAll()
 	for {
 		select {
 		case <-stop:
 			return
 		case <-tk.C:
 			s.tickAll()
+		case <-hb.C:
+			s.notifyAll()
 		}
+	}
+}
+
+// LobbyHeartbeat is how often every registered table is re-posted.
+const LobbyHeartbeat = 5 * time.Minute
+
+func (s *Server) notifyAll() {
+	for _, id := range s.order {
+		s.notifyLobby(s.Table(id))
 	}
 }
 
