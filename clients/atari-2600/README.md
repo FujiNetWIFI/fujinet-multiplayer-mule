@@ -55,10 +55,10 @@ FIRE does nothing; RESET held leaves.
 | left difficulty A | mute |
 
 The name is the FujiNet lobby's shared username (appkey 0). Without one a
-keyboard types it and writes it back. The room is appkey 10 (creator 1,
+keyboard types it and writes it back. The room is appkey 17 (creator 1,
 app 1), a URL `https://host/?table=id`: its host is the server, and its table
 is joined at once. Without it, the build's endpoint and the table list. The
-table chosen is written back to key 10.
+table chosen is written back to key 17.
 
 ## What is on the screen
 

@@ -285,7 +285,7 @@ ENTOWN  EQU     8               ; dev bank: back from the town
 ENPOST  EQU     9               ; back from a helper bank: carry on after STICK
 
 AKNAME  EQU     0               ; appkey 0: the shared FujiNet username
-AKROOM  EQU     10              ; appkey 10: the lobby's room URL
+AKROOM  EQU     17              ; appkey 17: the lobby's room URL
 MBGMSK  EQU     $E7             ; the text kernel's row colours AND this
 
 ; MulePlayer.flags

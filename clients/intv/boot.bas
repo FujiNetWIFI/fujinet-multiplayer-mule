@@ -8,7 +8,7 @@
 ' (Pattern from fujinet-5cardstud/intv/5card.bas.)
 ' ===========================================================================
 
-    CONST AK_SERVER = 10        ' M.U.L.E.'s lobby appkey
+    CONST AK_SERVER = 17        ' M.U.L.E.'s lobby appkey
 
     DIM bt_try, bt_ok, bt_i, bt_c, bt_n, bt_sel, bt_top
 

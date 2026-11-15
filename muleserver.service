@@ -16,8 +16,9 @@ WorkingDirectory=/opt/mule
 ExecStart=/opt/mule/muleserver -web /opt/mule/web
 Environment=PORT=9900
 Environment=MULE_STREAM_ADDR=:9902
-# Lobby registration (QA lobby). Defaults: appkey 10 (what the clients read)
-# and http://fujinet.online:9900/; MULE_APPKEY=0 turns it off.
+# Lobby registration (production lobby; MULE_LOBBY=qa for QA). Defaults:
+# appkey 17 (what the clients read) and http://fujinet.online:9900/;
+# MULE_APPKEY=0 turns it off.
 Environment=GO_PROD=1
 #Environment=MULE_SERVER_URL=http://fujinet.online:9900/
 DynamicUser=yes

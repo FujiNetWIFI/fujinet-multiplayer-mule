@@ -47,9 +47,9 @@ s = re.sub(r"(\[BOIP\][^\[]*?\bport=)\d*", r"\g<1>" + sys.argv[2], s, flags=re.S
 s = re.sub(r"(\[BOIP\][^\[]*?\benabled=)\d*", r"\g<1>1", s, flags=re.S)
 open(sys.argv[1], "w").write(s)
 PY
-rm -f "$RIG/fn/SD/FujiNet/00010100.key" "$RIG/fn/SD/FujiNet/0001010a.key"
+rm -f "$RIG/fn/SD/FujiNet/00010100.key" "$RIG/fn/SD/FujiNet/00010111.key"
 [ -n "$NAME" ] && printf '%s' "$NAME" > "$RIG/fn/SD/FujiNet/00010100.key"
-[ -n "$ROOM" ] && printf '%s' "$ROOM" > "$RIG/fn/SD/FujiNet/0001010a.key"
+[ -n "$ROOM" ] && printf '%s' "$ROOM" > "$RIG/fn/SD/FujiNet/00010111.key"
 ( cd "$RIG/fn" && exec ./fujinet ) > "$RIG/fn.log" 2>&1 &
 pids+=($!)
 sleep 2

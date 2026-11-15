@@ -779,7 +779,7 @@ SPUBAD: XOR     A
 
 SQTAB:  DB      "table="
 
-; APKSAVE: key 10 = <endpoint>/?table=<id> (net.c appkey_save_room). The
+; APKSAVE: key 17 = <endpoint>/?table=<id> (net.c appkey_save_room). The
 ; URL is built in the boot page's phase RAM (AKURL).
 APKSAVE: LD     HL,ENDPT
         LD      DE,AKURL

@@ -786,7 +786,7 @@ SPUBAD: XOR     A
 
 SQTAB:  DB      "table="
 
-; APKSAVE: key 10 = <endpoint>/?table=<id> (net.c appkey_save_room). The
+; APKSAVE: key 17 = <endpoint>/?table=<id> (net.c appkey_save_room). The
 ; URL is built in the phase RAM (BTBUF and past it: 90 bytes free there).
 APKSAVE: LD     HL,ENDPT
         LD      DE,PHRAM+32

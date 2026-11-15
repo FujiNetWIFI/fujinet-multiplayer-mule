@@ -46,9 +46,9 @@ The lobby serves `dist/coleco/mule.col` (top-level `make dist`).
 | `9` | sound off and on (not in name entry, where digits are typed) |
 
 The appkeys are the FujiNet lobby's (creator 1, app 1): key 0 is the name,
-key 10 the table's URL. Without them the game asks for a name (and saves
+key 17 the table's URL. Without them the game asks for a name (and saves
 it) and lists the server's tables. The chosen table is written back to
-key 10.
+key 17.
 
 ## How it fits
 

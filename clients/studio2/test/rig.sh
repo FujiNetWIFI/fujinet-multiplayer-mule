@@ -68,7 +68,7 @@ open(sys.argv[2], "w").write(s)
 PY
 mkdir -p "$RIG/fn/SD/FujiNet"
 [ -n "$NAME" ] && printf '%s' "$NAME" > "$RIG/fn/SD/FujiNet/00010100.key"
-[ -n "$ROOM" ] && printf '%s' "$ROOM" > "$RIG/fn/SD/FujiNet/0001010a.key"
+[ -n "$ROOM" ] && printf '%s' "$ROOM" > "$RIG/fn/SD/FujiNet/00010111.key"
 ( cd "$RIG/fn" && exec ./fujinet -u http://127.0.0.1:$((BOIP - 10000)) -c fnconfig.ini -s SD ) \
     > "$RIG/fn.log" 2>&1 &
 pids+=($!)

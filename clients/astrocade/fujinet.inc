@@ -24,7 +24,7 @@ NDSEOF  EQU     136
 
 ; ---- Fuji device appkeys ----------------------------------------------
 ; The FujiNet lobby's: creator 1, app 1. Key 0 is the player's name (every
-; FujiNet game shares it), key 10 the table's URL. The open payload is six
+; FujiNet game shares it), key 17 the table's URL. The open payload is six
 ; RAW tx bytes {creator lo, hi, app, key, mode, reserved}; omitting the
 ; reserved byte hangs the firmware (gcal/intv found it). The read reply is
 ; a 2-byte LE length ahead of the payload.
@@ -36,6 +36,6 @@ AKCRLO  EQU     01H
 AKCRHI  EQU     00H
 AKAPP   EQU     1
 AKNAME  EQU     0
-AKROOM  EQU     10
+AKROOM  EQU     17
 AKMRD   EQU     0
 AKMWR   EQU     1

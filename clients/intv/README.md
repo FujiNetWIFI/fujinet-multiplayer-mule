@@ -52,7 +52,7 @@ The FujiNet lobby passes the game its details in appkeys (creator 1, app 1):
 - the game asks for a name (disc up/down picks a letter, right adds it, left rubs out, the button finishes);
 - it lists the default server's tables.
 
-The chosen table is written back to key 10, so resetting the console rejoins it.
+The chosen table is written back to key 17, so resetting the console rejoins it.
 
 ## Controls (left hand controller)
 

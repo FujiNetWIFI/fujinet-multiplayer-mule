@@ -52,8 +52,8 @@ A name is entered with the stick: up and down choose a letter, right or
 the trigger takes it. The keypad's digits go straight in.
 
 The appkeys are the FujiNet lobby's (creator 1, app 1): key 0 is the name,
-key 10 the table's URL. Without them the game asks for a name and lists the
-server's tables. The chosen table is written back to key 10.
+key 17 the table's URL. Without them the game asks for a name and lists the
+server's tables. The chosen table is written back to key 17.
 
 ## How it fits
 

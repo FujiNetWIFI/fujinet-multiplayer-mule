@@ -96,11 +96,11 @@ pa2:    ADI     IM_WALKA_MECHTRON
 
 ; ---- the boot (mekkogx boot.c): who we are, which table ---------------------
 ; The FujiNet lobby hands a game its details in appkeys (creator 1, app 1):
-; key 0 the player's name, key 10 the table's URL "http://host/?table=id".
+; key 0 the player's name, key 17 the table's URL "http://host/?table=id".
 ; Without them we ask for a name and list the build's server's tables; the
-; table chosen goes back to key 10, so restarting rejoins it.
+; table chosen goes back to key 17, so restarting rejoins it.
 AK_NAME EQU     0
-AK_ROOM EQU     10
+AK_ROOM EQU     17
 AKREAD  EQU     0
 AKWRITE EQU     1
 
@@ -289,7 +289,7 @@ anc8:   GLO     RB
 anc9:   LDI     0
         FRET
 
-; ak_room: key 10, "http://host/?table=id": the endpoint (no trailing '/')
+; ak_room: key 17, "http://host/?table=id": the endpoint (no trailing '/')
 ; and the table (letters and digits, at most 8, else none).
         RFIT    143
 ak_room:
@@ -375,7 +375,7 @@ aan8:   GLO     RB
 aan9:   LDI     0
         FRET
 
-; ak_save_room: key 10 = endpoint "/?table=" table (mekkogx appkey_save_room).
+; ak_save_room: key 17 = endpoint "/?table=" table (mekkogx appkey_save_room).
         RFIT    81
 ak_save_room:
         LDR     R9, TXT

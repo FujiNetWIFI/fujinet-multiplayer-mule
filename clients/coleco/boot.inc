@@ -3,9 +3,9 @@
 ;
 ; The FujiNet lobby hands a game its details in appkeys (creator 1, app 1):
 ;   key 0    the player's name (shared by every FujiNet game)
-;   key 10   the table's URL, "https://host/?table=<id>"
+;   key 17   the table's URL, "https://host/?table=<id>"
 ; Without them we ask for a name and list the default server's tables. The
-; chosen table is written back to key 10, so restarting rejoins it; a name
+; chosen table is written back to key 17, so restarting rejoins it; a name
 ; picked here is written to key 0 (boot.c, no keyboard).
 
 PVP     DEFL    PHRAM

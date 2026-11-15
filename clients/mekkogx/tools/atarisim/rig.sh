@@ -79,7 +79,7 @@ open(sys.argv[2], "w").write("\n".join(out) + "\n")
 PY
 cp "$RIG/src/r2r/atari/mule.atr" "$RIG/fn/SD/mule.atr"
 [ -n "$NAME" ] && printf '%s' "$NAME" > "$RIG/fn/SD/FujiNet/00010100.key"
-[ -n "$ROOM" ] && printf '%s' "$ROOM" > "$RIG/fn/SD/FujiNet/0001010a.key"
+[ -n "$ROOM" ] && printf '%s' "$ROOM" > "$RIG/fn/SD/FujiNet/00010111.key"
 
 # all of it in a namespace; fujinet-pc restarts when the emulator resets
 # (run-fujinet), in a process group of its own so it all goes at the end

@@ -71,10 +71,10 @@ then checks the decoded binary against the JSON state.
 ## Deploy
 
 `deploy.sh` deploys to Google Cloud Run with `max-instances=1`, because game
-state lives in memory. For now the server registers with the QA lobby,
-`https://qalobby.fujinet.online/`. Lobby registration needs `GO_PROD=1` plus:
+state lives in memory. The server registers with the production lobby,
+`https://lobby.fujinet.online/` (`MULE_LOBBY=qa`: the QA lobby). Lobby registration needs `GO_PROD=1` plus:
 
-- `MULE_APPKEY`: the lobby appkey id, default 10 (the key every client reads
+- `MULE_APPKEY`: the lobby appkey id, default 17 (the key every client reads
   the chosen table from); 0 turns registration off
 - `MULE_SERVER_URL`: the server's public URL, default `http://fujinet.online:9900/`
 

@@ -4,9 +4,9 @@
 ;
 ; The FujiNet lobby hands a game its details in appkeys (creator 1, app 1):
 ;   key 0    the player's name (every FujiNet game's)
-;   key 10   the table's URL, "http://host:port/?table=<id>"
+;   key 17   the table's URL, "http://host:port/?table=<id>"
 ; Without them it asks for a name and lists the build's server's tables.
-; The table chosen goes back to key 10, so starting again rejoins it.
+; The table chosen goes back to key 17, so starting again rejoins it.
 
         BCTA,UN BOOT            ; E_ENTER: the title, then the name and table
         RETC,UN                 ; E_STATE
@@ -117,7 +117,7 @@ NS3:    BSTA,UN VBSYNC
 
 ; ---- the appkeys (net.c) -----------------------------------------------------------
 AKNAME  EQU     0
-AKROOM  EQU     10
+AKROOM  EQU     17
 
 ; AKOPEN: open key R1 (R2 = 0 read, 1 write). CC EQ when it opened.
 ; OPEN_APPKEY's payload is six raw bytes: creator lo, hi, app, key, mode,
@@ -298,8 +298,8 @@ ES1:    LODA,R0 *PRAMH,R3,+
 RAMHPUT: LODI,R1 FRRAMP2
         BCTA,UN RAMPUT
 
-; AKSAVER: key 10 = <endpoint>/?table=<t> (mekkogx appkey_save_room).
-; AKCLRR: key 10 emptied. Calls three down.
+; AKSAVER: key 17 = <endpoint>/?table=<t> (mekkogx appkey_save_room).
+; AKCLRR: key 17 emptied. Calls three down.
 AKSAVER: LODI,R1 AKROOM
         LODI,R2 1
         BSTA,UN AKOPEN

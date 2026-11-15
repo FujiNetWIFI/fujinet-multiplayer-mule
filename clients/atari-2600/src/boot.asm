@@ -3,7 +3,7 @@
 ; Bank 0 because the cold stub in the fixed tail sends the console here.
 ;
 ; The name is the FujiNet lobby's shared username (appkey 0); without one a
-; keyboard types it (and writes it back). The server comes from appkey 10,
+; keyboard types it (and writes it back). The server comes from appkey 17,
 ; the lobby's room URL "https://host/?table=id" (MekkoGX net.c appkey_load):
 ; its host is the endpoint and its table is joined straight away. Without it
 ; the endpoint is the build's and the table list is shown. None of these
@@ -184,7 +184,7 @@ BNBAD:  jsr     FNWRST
 BNX:    lda     #$FF
         rts
 
-; BENDPT -- appkey 10: "https://host/?table=id". The host into path buffer
+; BENDPT -- appkey 17: "https://host/?table=id". The host into path buffer
 ; 0 (no trailing '/'), the id into path buffer 1. No key, or not a URL: the
 ; build's endpoint and no table.
 BENDPT: lda     #PBEND

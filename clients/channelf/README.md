@@ -63,7 +63,7 @@ console keys 1 TIME, 2 HOLD, 3 MODE, 4 START.
 
 Watching a game (no seat), "WATCH" sits in the top left corner where the
 title leaves room. The appkeys are the FujiNet lobby's (creator 1, app 1):
-key 0 the name, key 10 the table's URL, written back when a table is chosen.
+key 0 the name, key 17 the table's URL, written back when a table is chosen.
 
 ## The screen
 

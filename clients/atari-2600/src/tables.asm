@@ -2,7 +2,7 @@
 ;
 ; /tables?bin=1 is a count and then 33-byte records (id[8], name[20],
 ; players[5] "n / 4"). The stick picks, FIRE joins -- the id goes into path
-; buffer 1 and appkey 10, and the first /state takes a seat (the lobby bank
+; buffer 1 and appkey 17, and the first /state takes a seat (the lobby bank
 ; takes it from there). RIGHT asks again.
 
         CPU     6502
@@ -36,7 +36,7 @@ TE1:    cmp     #ENTABLE
 LLIST:  lda     #BKTABLE
         sta     MSCR
         lda     HFLAGS          ; just left a table: the room forgets it --
-        and     #HFLEFT         ;   appkey 10 = "<endpoint>/", no table
+        and     #HFLEFT         ;   appkey 17 = "<endpoint>/", no table
         beq     LL0
         eor     HFLAGS
         sta     HFLAGS
@@ -204,7 +204,7 @@ LSEAT:  lda     LSEL
         jsr     LRFLD
         jmp     FNENDW
 
-; LJOIN -- the chosen table's id into path buffer 1 and appkey 10, then the
+; LJOIN -- the chosen table's id into path buffer 1 and appkey 17, then the
 ; first /state, which takes the seat.
 LJOIN:  lda     LSEL
         sta     MIDX
@@ -224,7 +224,7 @@ LJ1:    lda     (FNPTRL),y
         cpx     #8
         bne     LJ1
 LJ2:
-; appkey 10 = <endpoint>/?table=<id>: best effort. The endpoint's length
+; appkey 17 = <endpoint>/?table=<id>: best effort. The endpoint's length
 ; is the cart's to say (FNPLNL, for the selected buffer).
         stx     MTMP            ; the id's length
         lda     #2

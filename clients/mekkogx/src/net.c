@@ -268,7 +268,7 @@ uint8_t net_tables(uint8_t *buf, uint8_t max)
 
 /* ---- appkeys: creator 1, app 1 (the FujiNet lobby's) ------------------- */
 #define AK_NAME   0
-#define AK_SERVER 10
+#define AK_SERVER 17
 static uint8_t akbuf[66];
 
 #ifdef PLAT_NETSTREAM

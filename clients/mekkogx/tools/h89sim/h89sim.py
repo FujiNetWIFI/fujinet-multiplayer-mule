@@ -35,7 +35,7 @@ by step through its --stdin. H89SIM_RIG is fujinet-go-h89-desktop
 tools/disks/boot/cpm-2.2.04-64k.h8d). Offline it runs with --warp (as
 fast as it goes once the card is quiet). H89SIM_FUJINET=1 is a live game:
 no warp, and the FujiNet's SD gets the appkeys first -- H89SIM_NAME (the
-player's name, key 0) and H89SIM_TABLE (the table's URL, key 10, e.g.
+player's name, key 0) and H89SIM_TABLE (the table's URL, key 17, e.g.
 http://127.0.0.1:9900/?table=irata).
 """
 import os
@@ -153,7 +153,7 @@ def main():
         sd = os.path.join(home, "data/fujinet/SD/FujiNet")
         os.makedirs(sd, exist_ok=True)
         for key, val in (("00010100.key", os.environ.get("H89SIM_NAME", "H89")),
-                         ("0001010a.key", os.environ.get("H89SIM_TABLE", ""))):
+                         ("00010111.key", os.environ.get("H89SIM_TABLE", ""))):
             if val:
                 open(os.path.join(sd, key), "w").write(val)
     syms = symbols(mapfile)

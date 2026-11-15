@@ -1,5 +1,5 @@
 ; appkey.inc -- the FujiNet lobby's appkeys: creator 1, app 1. Key 0 is the
-; shared username every FujiNet game reads; key 10 is the room, a URL
+; shared username every FujiNet game reads; key 17 is the room, a URL
 ; "https://host/?table=id" (MekkoGX net.c appkey_load/save_room).
 ;
 ; Blocking: FNGO spins with the screen held. Used at boot and at a join,

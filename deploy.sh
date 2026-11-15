@@ -4,7 +4,7 @@
 # HTTP only: stream mode (the Atari client) needs a host with a raw TCP
 # port (muleserver.service).
 set -e
-: "${MULE_APPKEY:=0}"  # set once a lobby appkey is registered
+: "${MULE_APPKEY:=17}"  # M.U.L.E.'s lobby appkey (0 = no registration)
 gcloud run deploy fuji-mule \
   --source . \
   --set-env-vars "GO_PROD=1,MULE_APPKEY=${MULE_APPKEY},MULE_SERVER_URL=${MULE_SERVER_URL:-https://mule.fujinet.online/},GOOGLE_BUILDABLE=./cmd/muleserver" \

@@ -4,9 +4,9 @@
 ;
 ; The FujiNet lobby hands a game its details in appkeys (creator 1, app 1):
 ;   key 0    the player's name (shared by every FujiNet game)
-;   key 10   the table's URL, "https://host/?table=<id>"
+;   key 17   the table's URL, "https://host/?table=<id>"
 ; Without them we ask for a name and list the default server's tables. The
-; chosen table is written back to key 10, so restarting rejoins it.
+; chosen table is written back to key 17, so restarting rejoins it.
 ;
 ; Everything here runs before the loop, or from it through FAR with no
 ; request in flight, so it may wait on the cart.
@@ -27,6 +27,7 @@ NAMEY   EQU 22
 TBY     EQU MAPY                ; the table list's first row
 TBROWS  EQU 6                   ; rows of it on the screen
 TBMAX   EQU 9
+AKROOM  EQU 17                  ; the lobby appkey holding the table URL
 TBRSZ   EQU 33                  ; a MuleTable: iD[8], name[20], players[5]
 
 ; TCAT -- a constant string centred on pixel row y, colour col.
@@ -226,13 +227,13 @@ AKL2:   XDC
         BNZ AKL3
         CLR
         STB SCNAME              ; not a name we can send: none
-AKL3:   DCI SCENDPT             ; the build's endpoint, unless key 10 says
+AKL3:   DCI SCENDPT             ; the build's endpoint, unless key 17 says
         XDC
         DCI UENDPT
         PI STRCPY
         CLR
         STB SCTABL
-        LI 10
+        LI AKROOM
         LR 3,A
         PI AKREAD               ; only a URL counts (an unset key can read
         CI 4                    ; back as zeros)
@@ -316,7 +317,7 @@ SUBAD:  CLR
         LEAVE
 S_TBLEQ: DB "table=",0
 
-; AKSROOM -- key 10 = "<endpoint>/?table=<table>" (appkey_save_room).
+; AKSROOM -- key 17 = "<endpoint>/?table=<table>" (appkey_save_room).
 AKSROOM: ENTER
         DCI AKBUF
         XDC
@@ -329,19 +330,19 @@ AKSROOM: ENTER
         DCI AKBUF
         PI STRLEN
         LR 5,A
-        LI 10
+        LI AKROOM
         LR 3,A
         PI AKWRITE
         LEAVE
 S_QTBL: DB "/?table=",0
 
-; AKCROOM -- key 10 emptied (zeros read back as no table), and no table.
+; AKCROOM -- key 17 emptied (zeros read back as no table), and no table.
 AKCROOM: ENTER
         CLR
         STB AKBUF
         CLR
         LR 5,A
-        LI 10
+        LI AKROOM
         LR 3,A
         PI AKWRITE
         CLR

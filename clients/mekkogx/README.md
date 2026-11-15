@@ -74,7 +74,7 @@ The FujiNet lobby passes the game its details in appkeys (creator 1, app 1):
 - the game asks for a name (type it, RETURN);
 - it lists the default server's tables.
 
-The chosen table is written back to key 10, so restarting rejoins it.
+The chosen table is written back to key 17, so restarting rejoins it.
 
 ## Controls
 
@@ -334,7 +334,7 @@ How it gets there:
 
       python3 tools/msx/msxsim/msxsim.py r2r/msxrom/mule.rom r2r/msxrom/mule.map scenario.txt out/
 
-- **Against a server** (with `AUTOPLAY=1`, plus a name and a table in the FujiNet's `SD/FujiNet/00010100.key` and `0001010a.key`):
+- **Against a server** (with `AUTOPLAY=1`, plus a name and a table in the FujiNet's `SD/FujiNet/00010100.key` and `00010111.key`):
   - **Adam:** ADAMEm (`adamem -fujinet -if 60`) first, then fujinet-pc (ADAM build) with `mule.ddp` mounted and CONFIG off.
   - **MSX:** fujinet-pc (RS232 build with user ROMs) with `mule[ASCII8].rom` mounted, then the Workspace openMSX with `-ext FujiNet`. Choose boot at CONFIG.
   - Both have played whole rounds against the server this way.
@@ -422,7 +422,7 @@ A cart image for the Atari Lynx with a FujiNet-Lynx on its ComLynx port. It keep
 - **Switching on:** `fuji_enable_netstream(9902, host, NETSTREAM_TCP)`. From then on every ComLynx byte goes to the server's socket, and every byte from it comes back.
 - **No way back.** The Lynx firmware can't leave stream mode, so nothing else may go over the bus once it is on (`PLAT_NS_ONEWAY` in `net.c`).
   - The player's name (appkey 0) is read, and written after the picker, before the stream starts.
-  - The table (appkey 10) is neither read nor kept, so the table list comes up at every start.
+  - The table (appkey 17) is neither read nor kept, so the table list comes up at every start.
   - Quitting only says goodbye: the Lynx can then be switched off.
 - **The receive ring** is the driver's 256 bytes, filled by its interrupt. The server's 192-byte window keeps it from overflowing.
 - **HELLO and the table list** are asked for again every half second until an answer comes, because FujiNet acknowledges the command before its socket is open.

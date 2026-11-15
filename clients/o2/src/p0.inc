@@ -3,7 +3,7 @@
 ;
 ; The FujiNet lobby hands a game its details in appkeys (creator 1, app 1):
 ;   key 0    the player's name (shared by every FujiNet game)
-;   key 10   the table's URL, "http://host/?table=<id>"
+;   key 17   the table's URL, "http://host/?table=<id>"
 ; Without them we ask for a name and list the build's server's tables.
 ;
 ; The top level runs at stack depth 0: it is where the farcalls into the
