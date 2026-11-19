@@ -150,6 +150,10 @@ TXTPOS: PUSH    HL
 ; ROWOFF: HL = row D * 240. Clobbers A.
 ROWOFF: PUSH    DE
         LD      A,D
+        IF DEBUG_ROWS
+        CP      13
+        JP      NC,ROWBAD
+        ENDIF
         ADD     A,A
         LD      E,A
         LD      D,0
@@ -161,6 +165,10 @@ ROWOFF: PUSH    DE
         LD      L,A
         POP     DE
         RET
+
+ROWBAD: DI
+        HALT
+        JR      ROWBAD
 
 ROWTAB: DW      0*ROWBYT,1*ROWBYT,2*ROWBYT,3*ROWBYT,4*ROWBYT
         DW      5*ROWBYT,6*ROWBYT,7*ROWBYT,8*ROWBYT,9*ROWBYT

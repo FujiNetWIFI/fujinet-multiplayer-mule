@@ -102,6 +102,8 @@ MSS2:   CP      2*TCOLS+1
 MSS3:   LD      A,TCOLS
 MSS4:   LD      (MSGCUT),A
         LD      (MSGMAX),A
+        PUSH    AF              ; (drawing row 1 walks the message again
+                                ; and leaves MSGCUT at the last space)
         LD      B,A
         LD      A,TCOLS
         SUB     B
@@ -110,7 +112,7 @@ MSS4:   LD      (MSGCUT),A
         LD      A,(MSGROW)
         LD      D,A
         CALL    MSGWR
-        LD      A,(MSGCUT)      ; the rest, from after the space
+        POP     AF              ; the rest, from after the cut
         LD      B,A
         CP      TCOLS
         JR      Z,MSS4A
