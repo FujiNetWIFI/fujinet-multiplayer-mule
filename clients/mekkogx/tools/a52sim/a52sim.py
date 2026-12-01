@@ -32,9 +32,9 @@ line; times are in frames of the game's clock:
                                 the mailbox's hotspots ($B500-$B7FF) not made
                                 by the lib's fn_tx / fn_regwr / hand-over,
                                 and of the bank switch ($BFC0-$BFFF) not made
-                                by bank.c, the crt0 or the BIOS (the code's
-                                ranges from the map); GUARDS counts them at
-                                the end
+                                by the crt0's RAM stub (a52_bank) or the BIOS
+                                (the ranges from the map); GUARDS counts them
+                                at the end
     wcount N SYMBOL             for N frames, count the stores to SYMBOL (inp_dir:
                                 the main loop's passes): WCOUNT stores frames
 
@@ -46,6 +46,14 @@ disturbed. For a live game, FUJINET_TCP=host:port names a private
 fujinet-pc's BoIP and A52SIM_THROTTLE=1 runs MAME in real time (and the
 cart's transactions off the CPU's thread, as on the cart).
 A52SIM_SYSTEM=a5200a is the 2-port console.
+
+The real cart (fujinet-firmware before the O(1) switch) is slow to switch
+a Super Cart's bank: core1 rebuilds its page table (about a microsecond)
+and serves nothing meanwhile, so a cart read in the next cycle or two gets
+the byte it drove last. MAME switches at once; here taps do what the cart
+does: after a read (or write) of $BFC0-$BFFF changes the bank, cart reads
+in the next A52SIM_CARTLAG bus cycles (default 2; 0 = MAME's own) return
+that byte. CARTLAG prints how many did.
 """
 import os
 import re
@@ -57,8 +65,9 @@ ROMS = os.environ.get("ROMS", os.path.expanduser("~/Workspace/mame/roms"))
 SECS = int(os.environ.get("A52SIM_SECONDS", "600"))   # a run's limit, in the console's seconds
 
 
-def code_ranges(mapfile, mods):
-    """(start, end) of the named modules' code, from the map's module list."""
+def code_ranges(mapfile, mods, segnames=("CODE", "STARTUP", "HICODE")):
+    """(start, end) of the named modules' code, from the map's module list
+    (or of their pieces of segnames: BANKSW's at its run address)."""
     text = open(mapfile).read()
     segs = {}
     part = re.search(r"Segment list:\s*\n-+\s*\n(.*?)\n\n", text, re.S).group(1)
@@ -73,7 +82,7 @@ def code_ranges(mapfile, mods):
             cur = re.sub(r".*[/(]", "", line.strip().rstrip(":")).rstrip(")")
             continue
         m = re.match(r"\s+(\w+)\s+Offs=([0-9A-Fa-f]+)\s+Size=([0-9A-Fa-f]+)", line)
-        if m and cur in mods and m.group(1) in ("CODE", "STARTUP", "HICODE") and m.group(1) in segs:
+        if m and cur in mods and m.group(1) in segnames and m.group(1) in segs:
             a = segs[m.group(1)] + int(m.group(2), 16)
             out.append((a, a + int(m.group(3), 16) + 3))    # (the PC runs ahead)
     return out
@@ -184,9 +193,10 @@ def main():
     if guard:
         lua.append("local guard_hot = " + lua_ranges(code_ranges(mapfile, ("fuji_atari5200_go.o",))))
         # (and the BIOS, which reads the header at power-on)
-        lua.append("local guard_sw = " + lua_ranges(code_ranges(mapfile, ("bank.o", "crt0.o")) + [(0xF800, 0xFFFF)]))
+        lua.append("local guard_sw = " + lua_ranges(code_ranges(mapfile, ("crt0.o",), ("BANKSW",)) + [(0xF800, 0xFFFF)]))
     else:
         lua.append("local guard_hot = nil")
+    lua.append("local cartlag = %d" % int(os.environ.get("A52SIM_CARTLAG", "2")))
     lua.append("""
 local fc = %d
 local out = "%s"
@@ -247,6 +257,43 @@ local function guard_tap(lo, hi, ok, what)
       print(string.format("GUARD %%s read $%%04X from PC $%%04X", what, off, pc))
     end
   end)
+end
+-- the real cart's slow bank switch (see the top of a52sim.py): it tracks
+-- the bank as a52map_sc_bank() does, four banks, bank 3 at power-on. The
+-- 6502 is on the bus every cycle, so the taps count cycles; ANTIC's DMA
+-- reads count too (the time passes all the same).
+if cartlag > 0 and _G.__lagtaps == nil then
+  local bank, owed, held = 3, 0, 0xFF
+  _G.__lagged = 0
+  local function switch(off)
+    local o, nb = off - 0x4000, 3
+    if (o & 0x20) == 0 then
+      if (o & 0x10) ~= 0 then nb = (bank & 0x0C) | ((o & 0x0C) >> 2)
+      else nb = (bank & 0x03) | (o & 0x0C) end
+      nb = nb & 3
+    end
+    if nb ~= bank then bank = nb; owed = cartlag end
+  end
+  _G.__lagtaps = {
+    mem:install_read_tap(0x0000, 0xFFFF, "cartlag", function(off, data)
+      if owed > 0 then
+        owed = owed - 1
+        if off >= 0x4000 and off < 0xC000 then
+          _G.__lagged = _G.__lagged + 1
+          return held                       -- what the cart still drives
+        end
+        return
+      end
+      if off >= 0x4000 and off < 0xC000 then
+        held = data
+        if off >= 0xBFC0 then switch(off) end
+      end
+    end),
+    -- (no R/W on the edge: a store there is a read to the cart)
+    mem:install_write_tap(0x0000, 0xFFFF, "cartlagw", function(off, data)
+      if owed > 0 then owed = owed - 1
+      elseif off >= 0xBFC0 and off < 0xC000 then switch(off) end
+    end) }
 end
 if guard_hot ~= nil and _G.__gtaps == nil then
   _G.__gtaps = { guard_tap(0xB500, 0xB7FF, guard_hot, "hotspot"),
@@ -333,6 +380,7 @@ _G.__a52sim = emu.add_machine_frame_notifier(function()
     end
   end
   if _G.__guards ~= nil then print("GUARDS " .. _G.__guards) end
+  if _G.__lagged ~= nil then print("CARTLAG " .. _G.__lagged .. " stale reads") end
   manager.machine:exit()
 end)
 """ % (sym("frame_count"), out, SECS))
@@ -359,7 +407,7 @@ end)
     env.setdefault("SDL_VIDEODRIVER", "dummy")
     r = subprocess.run(cmd, cwd=MAME, capture_output=True, text=True, timeout=SECS + 300, env=env)
     for line in r.stdout.splitlines():
-        if line.startswith(("PEEK", "SNAP", "PC ", "PAD", "WATCH", "WCOUNT", "GUARD", "[LUA")):
+        if line.startswith(("PEEK", "SNAP", "PC ", "PAD", "WATCH", "WCOUNT", "GUARD", "CARTLAG", "[LUA")):
             print(line)
     if r.returncode:
         print(r.stdout[-2000:], r.stderr[-2000:])

@@ -17,7 +17,10 @@ in its own bank:
   - no indexed read of a hotspot page ($B500-$B7FF) from a base that is not
     page-aligned (a page crossing reads the wrong page first), and none at
     all but the lib's fn_tx / fn_regwr / hand-over (fuji_atari5200_go.o);
-  - no read of the bank switch ($BFC0-$BFFF) but bank.o's and the crt0's;
+  - no read of the bank switch ($BFC0-$BFFF) at all: the real cart takes
+    about a microsecond to switch and serves nothing meanwhile, so an
+    opcode fetched from ROM right after the read is a stale byte. The only
+    switch is the crt0's a52_bank, which runs in RAM (BANKSW, not checked);
   - no JMP ($xxFF);
 and the mailbox and the switch's reads $FF, nothing in the 4 bytes below
 $BFC0 (an RTS's dummy read of the next byte), "FUJI" version 1 kind 4 (a
@@ -58,9 +61,10 @@ JMPS = {0x4C, 0x20, 0x6C}
 # code segments and their bank (REPL: linked into bank 3)
 CODE_SEGS = {"STARTUP": 3, "LOWCODE": 3, "ONCE": 3, "CODE": 3, "HICODE": 3,
              "OVERLAY1": 3, "OVERLAY2": 2, "OVERLAY3": 0, "OVERLAY4": 1, "OVERLAY5": 0}
-# who may read the hotspots, and the bank switch
+# who may read the hotspots, and the bank switch (no code: crt0's a52_bank,
+# in RAM)
 HOT_MODS = ("fuji_atari5200_go.o",)
-SW_MODS = ("bank.o", "crt0.o")
+SW_MODS = ()
 
 
 def section(text, title):

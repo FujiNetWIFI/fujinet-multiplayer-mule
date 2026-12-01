@@ -4,12 +4,13 @@
 ;
 ; The header's $BFFD is $FF, so the BIOS jumps straight here with nothing
 ; set up and the last bank in (the BIOS's read of $BFFE picked it). This
-; clears the chips and all 16K of RAM, copies what the screens show from
-; the banks they are in into RAM (the charsets, the sprite shapes and
-; tables: ld65's load/run segments, mule-a52.cfg), sets the RAM vectors at
-; $0200-$021B, and starts the keypad's IRQ and the VBI, whose zero page is
-; the BIOS's ($00-$18: the clock, the shadows, the pots). Display DMA
-; stays off until gfx_init has a display list.
+; clears the chips and all 16K of RAM, copies the bank switch (a52_bank)
+; into RAM, then what the screens show from the banks they are in (the
+; charsets, the sprite shapes and tables: ld65's load/run segments,
+; mule-a52.cfg), sets the RAM vectors at $0200-$021B, and starts the
+; keypad's IRQ and the VBI, whose zero page is the BIOS's ($00-$18: the
+; clock, the shadows, the pots). Display DMA stays off until gfx_init has
+; a display list.
 ;
 ; The console's NMI and IRQ vectors are the BIOS's, and both revisions
 ; enter through $FCA2 / $FC00 to JMP (VVBLKI) / JMP (VIMIRQ) with nothing
@@ -18,12 +19,13 @@
 ; in vbi_exit.
 
         .export         __STARTUP__ : absolute = 1
-        .export         _exit, start, _fuji_a5200_key, vbi_body, vbi_exit
+        .export         _exit, start, _fuji_a5200_key, vbi_body, vbi_exit, _a52_bank
         .import         __CSTACK_START__, __CSTACK_SIZE__
         .import         __SHAPES_LOAD__, __SHAPES_RUN__, __SHAPES_SIZE__
         .import         __FONT_LOAD__, __FONT_RUN__, __FONT_SIZE__
         .import         __MAPCHARS_LOAD__, __MAPCHARS_RUN__, __MAPCHARS_SIZE__
         .import         __TOWNCHARS_LOAD__, __TOWNCHARS_RUN__, __TOWNCHARS_SIZE__
+        .import         __BANKSW_LOAD__, __BANKSW_RUN__, __BANKSW_SIZE__
         .import         initlib, donelib, copydata, callmain
 
         .include        "zeropage.inc"
@@ -57,7 +59,6 @@ POTGO   = $E80B
 IRQEN   = $E80E
 IRQST   = $E80E
 SKCTL   = $E80F
-BANKSEL = $BFD0                 ; + 4n: bank n
 HOLD_FRAMES = 4
 
         .segment "STARTUP"
@@ -96,9 +97,14 @@ start:  sei
         bpl     @vec
         lda     #$04            ; the pots on, controller 1's keypad
         sta     CONSOL
+        ldx     #<(__BANKSW_SIZE__ - 1)
+@sw:    lda     __BANKSW_LOAD__,x   ; a52_bank into RAM, first
+        sta     __BANKSW_RUN__,x
+        dex
+        bpl     @sw
         ldx     #(copies_end - copies) - 7
-@cp:    ldy     copies+6,x
-        lda     BANKSEL,y
+@cp:    lda     copies+6,x
+        jsr     _a52_bank
         jsr     copy
         txa
         sec
@@ -283,6 +289,18 @@ kbd_done:
         lda     #0
         sta     ATRACT
 @same:  jmp     vbi_exit
+
+; void __fastcall__ a52_bank (uint8_t four_n): bank n in (X kept). It
+; runs in RAM. The cart takes about a microsecond to switch (core1 redoes
+; its page table) and serves nothing meanwhile, so a cart read in the next
+; cycle or two gets a stale byte: an opcode fetch from ROM right after the
+; switch read ran $FF. Here the RTS's reads are RAM's, and the first cart
+; read is 6 cycles on. Nothing else reads $BFC0-$BFFF (mkrom.py checks).
+        .segment "BANKSW"
+_a52_bank:
+        tay
+        lda     $BFD0,y         ; + 4n: bank n
+        rts
 
         .bss
 _fuji_a5200_key:

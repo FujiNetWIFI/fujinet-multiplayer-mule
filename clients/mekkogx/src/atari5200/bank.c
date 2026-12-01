@@ -2,10 +2,10 @@
  * bank.c -- bank.h on the 5200: a Super Cart's bank is the whole cart
  * window, $4000-$BFFF, so every bank holds the same REPL (the program) and
  * a part of its own: a phase's overlay or two, the strings, the boot's
- * art (src/atari5200/mule-a52.cfg). A read of $BFD0 + 4n picks bank n;
- * this file and the crt0 are the only code that reads there. The switch
- * takes effect on the next fetch, which REPL makes the same instruction
- * in every bank. The interrupts never switch.
+ * art (src/atari5200/mule-a52.cfg). A read of $BFD0 + 4n picks bank n,
+ * made only by the crt0's a52_bank, in RAM: the cart is slow to switch
+ * (crt0.s). It returns into REPL, the same in every bank. The interrupts
+ * never switch.
  */
 #include <string.h>
 #include "bank.h"
@@ -14,17 +14,14 @@
 
 /* the bank of OVERLAY1-5 */
 static const uint8_t ovl_bank[5] = { 3, 2, 0, 1, 0 };
-static uint8_t cur, sel;
+static uint8_t cur;
 
-/* (the optimizer drops a load whose value goes unused: not here) */
-#pragma optimize (push, off)
+void __fastcall__ a52_bank(uint8_t four_n);    /* crt0.s */
+
 static void pick(uint8_t b)
 {
-    sel = b << 2;               /* one read, no page crossed: $BFD0 + 4b */
-    __asm__("ldx %v", sel);
-    __asm__("lda $BFD0,x");
+    a52_bank(b << 2);
 }
-#pragma optimize (pop)
 
 static void phase_bank(void)
 {
