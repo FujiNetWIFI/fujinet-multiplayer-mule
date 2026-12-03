@@ -16,7 +16,10 @@
  * they do: the FujiNet answers nothing to a read with nothing waiting.
  * The server keeps under 256 bytes unacknowledged, so one read takes all.
  *
- * The open and the close are fujinet-lib's (a wait, once).
+ * The open and the close are fujinet-lib's (a wait, once). The FujiNet
+ * ACKs the OPEN before it resolves the name and connects, and drops
+ * whatever comes on the bus meanwhile, so the open waits for a STATUS
+ * saying the socket is up before anything is written.
  */
 #if defined(__ADAM__) && defined(PLAT_NETSTREAM)
 
@@ -41,6 +44,7 @@
 #define NET_DEV   0x09          /* N1: */
 #define DS_DATA   0x01          /* bytes wait */
 #define DS_CONN   0x02          /* the socket is up */
+#define CONN_WAIT 600           /* frames the OPEN may take to connect */
 #define DOWN_AFTER 60           /* statuses saying the socket is shut */
 #define WRITE_TRIES 10
 
@@ -89,6 +93,32 @@ void nt_quiesce(void)
     quiesce();
 }
 
+/* After the OPEN: a STATUS a frame until one says the socket is up (1), or
+ * CONN_WAIT frames go by (0). One the FujiNet leaves unanswered while it
+ * connects ends in a timeout: asked again. (Only bits 0-3 of DCB+20 are
+ * the device's: adamcore mirrors them into the high nibble.) */
+static uint8_t wait_up(void)
+{
+    volatile uint16_t *fc = (volatile uint16_t *)&frame_count;
+    uint16_t t0 = *fc, t;
+    for (;;) {
+        t = *fc;
+        start(C_STATUS, 0, 0);
+        state = T_STATUS;               /* (a close waits for it: quiesce) */
+        while (dcb[D_STATUS] < 0x80 && (uint16_t)(*fc - t0) < CONN_WAIT)
+            ;
+        if (dcb[D_STATUS] < 0x80)
+            return 0;                   /* still going at the deadline */
+        state = T_IDLE;
+        if (dcb[D_STATUS] == S_OK && (dcb[D_DEVSTAT] & DS_CONN))
+            return 1;
+        if ((uint16_t)(*fc - t0) >= CONN_WAIT)
+            return 0;
+        while (*fc == t)
+            ;                           /* one a frame */
+    }
+}
+
 /* "N:TCP://host:port/": the connection is made here (a wait, once). */
 uint8_t nt_open(const char *host, uint16_t port)
 {
@@ -119,7 +149,13 @@ uint8_t nt_open(const char *host, uint16_t port)
     flen = fover = qlen = tlen = 0;
     down = 0;
     polled = frame_count - 1;
-    return network_open(dev, OPEN_MODE_RW, OPEN_TRANS_NONE) == FN_ERR_OK;
+    if (network_open(dev, OPEN_MODE_RW, OPEN_TRANS_NONE) != FN_ERR_OK)
+        return 0;
+    if (!wait_up()) {
+        nt_close();
+        return 0;
+    }
+    return 1;
 }
 
 uint8_t nt_close(void)
