@@ -15,6 +15,9 @@
  * bytes wait (bit 0) and the socket is up (bit 1), and a READ only when
  * they do: the FujiNet answers nothing to a read with nothing waiting.
  * The server keeps under 256 bytes unacknowledged, so one read takes all.
+ * A READ that fails is asked again (as fujinet-lib does): when the bus
+ * drops the master's CLR, the FujiNet keeps the reply for the next
+ * RECEIVE, and a STATUS never shows it as bytes waiting.
  *
  * The open and the close are fujinet-lib's (a wait, once). The FujiNet
  * ACKs the OPEN before it resolves the name and connects, and drops
@@ -47,12 +50,13 @@
 #define CONN_WAIT 600           /* frames the OPEN may take to connect */
 #define DOWN_AFTER 60           /* statuses saying the socket is shut */
 #define WRITE_TRIES 10
+#define READ_TRIES 20
 
 enum { T_IDLE, T_STATUS, T_READ, T_WRITE };
 
 static char dev[72];
 static volatile uint8_t *dcb;
-static uint8_t state, down, wtries;
+static uint8_t state, down, wtries, rtries;
 static uint8_t rbuf[256];
 static uint16_t rlen, rpos, polled;
 static uint8_t fbuf[32];        /* the frame being put (27 bytes at most) */
@@ -193,12 +197,17 @@ static void step(void)
             else if (down < 255)
                 ++down;
             if (s & DS_DATA) {
+                rtries = 0;
                 start(C_READ, rbuf, sizeof(rbuf));
                 state = T_READ;
                 return;
             }
             break;
         case T_READ:
+            if (s != S_OK && ++rtries < READ_TRIES) {
+                start(C_READ, rbuf, sizeof(rbuf));  /* the same again */
+                return;
+            }
             state = T_IDLE;
             if (s == S_OK) {
                 rlen = dcb[D_LEN] | (uint16_t)dcb[D_LEN + 1] << 8;
