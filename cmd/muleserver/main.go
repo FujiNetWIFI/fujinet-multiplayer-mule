@@ -70,7 +70,7 @@ func main() {
 			{Platform: "h89", Url: "tnfs://apps.irata.online/mule/h89-cpm/mule-boot.h8d"},
 			{Platform: "intv", Url: "tnfs://apps.irata.online/mule/intv/mule.rom"},
 			{Platform: "astrocade", Url: "tnfs://apps.irata.online/mule/astrocade/mule.bin"},
-			{Platform: "a2600", Url: "tnfs://apps.irata.online/mule/atari-2600/mule2600.bin"},
+			{Platform: "atari2600", Url: "tnfs://apps.irata.online/mule/atari-2600/mule2600.bin"},
 			{Platform: "channelf", Url: "tnfs://apps.irata.online/mule/channelf/mule.bin"},
 			{Platform: "o2", Url: "tnfs://apps.irata.online/mule/o2/mule.bin"},
 			{Platform: "arcadia", Url: "tnfs://apps.irata.online/mule/arcadia/mule.bin"},
