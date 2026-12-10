@@ -14,6 +14,10 @@ Output (AS, never committed):
   OUTDIR/strmsc.inc  bank 14: the rest, by the message numbers below, and
                      player events 20-22 (27-29), SMSC*
 Each file ends with its pointer tables (after DSTART: data, not code).
+
+The colony's ratings are shown only on the summary, which gives a message
+four rows of 36 columns (the 36-column kernel's): they are laid out here, a
+word never split across a row, so the 2600 needn't.
 """
 import os
 import re
@@ -27,6 +31,24 @@ def array(text, name):
     m = re.search(r"%s\[\]\s*=\s*\{(.*?)\};" % re.escape(name), text, re.S)
     body = re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S)
     return [s.encode().decode("unicode_escape") for s in re.findall(r'"((?:[^"\\]|\\.)*)"', body)]
+
+
+ROW = 36
+
+
+def rows36(text):
+    """text with spaces so that no word crosses a 36-column row (4 at most)."""
+    lines, cur = [], ""
+    for word in text.split():
+        if cur and len(cur) + 1 + len(word) > ROW:
+            lines.append(cur.ljust(ROW))
+            cur = word
+        else:
+            cur = (cur + " " + word) if cur else word
+    lines.append(cur)
+    out = "".join(lines)
+    assert len(lines) <= 4, text
+    return out
 
 
 def main():
@@ -56,7 +78,7 @@ def main():
                            "MULE GOES CRAZY", "ALL THE STOCK", "THE SHIP IS BACK")]
     misc += ce                                  # 9-17
     misc += [msg("BIDS START AT")]              # 18
-    misc += ["OVERALL, " + r for r in rat]      # 19-25
+    misc += [rows36("OVERALL, " + rating) for rating in rat]  # 19-25
     misc += [msg("THE SHIP WILL BE BACK")]      # 26
     misc += pev[19:]                            # 27-29: player events 20-22
     # 30-34: a computer's assay, as the walk says your own (compose.asm DM13-17)

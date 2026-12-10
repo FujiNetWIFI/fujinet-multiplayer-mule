@@ -8,13 +8,18 @@
 ; MGOTO -- select bank A and enter it at $1000, with a fresh stack.
 ; `sta FNRSEL,x`: the base's low byte is $00, so the index never carries and
 ; the dummy read lands on the written address.
-        clc
+        ldx     #$FF            ; a switch is a jump: nothing returns through
+        txs                     ;   one, so the stack starts again here
+; KGO -- the same switch WITHOUT the reset: the text screens' way into the
+; 36-column kernel's banks, with S already the kernel's (disp36.inc).
+KGO:    clc
         adc     #FH_BANK
         tax
         sta     FNRSEL,x
-        ldx     #$FF            ; a switch is a jump: nothing returns through
-        txs                     ;   one, so the stack starts again here
         jmp     $1000
+        IF      KGO<>MGOTO+3
+        FATAL   "KGO must be MGOTO+3"
+        ENDIF
 
 ; ---------------------------------------------------------------------------
 ; FNRW -- register X = A. Two stores: arm (data ignored), then commit.

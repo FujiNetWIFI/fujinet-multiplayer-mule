@@ -1,9 +1,9 @@
 ; lobby.asm -- bank 1: the lobby (phase 0).
 ;
-; The lobby: the four seats, each a pair of rows in its seat's colour -- the
-; name and a tick when ready, then the species -- and the countdown. The
-; stick changes your species, FIRE readies (and un-readies), RESET held
-; leaves.
+; The lobby: the four seats, each a row in its seat's colour -- '*' for you,
+; the name, the species, READY or COMPUTER -- and the countdown. The stick
+; changes your species, FIRE readies (and un-readies), RESET held leaves.
+; On the 36-column kernel (disp36.inc).
 
         CPU     6502
         INCLUDE "vcs.inc"
@@ -12,6 +12,7 @@
 MHASINP EQU     1
 MHASDEC EQU     1
 MHASCMP EQU     0
+TCOLS   EQU     K36COL
 
         INCLUDE "../build/tail.inc"
 
@@ -21,8 +22,10 @@ LRDY    EQU     PV+4            ; my ready flag, as last shown
 LCOUNT  EQU     PV+5            ; the countdown's seconds, $FF = waiting
 LBELL   EQU     PV+6            ; the countdown bell has rung
 
-RSEAT   EQU     2               ; the lobby's first seat row (2 per seat, 3
-                                ;   apart)
+RSEAT   EQU     2               ; the lobby's first seat row (2 apart)
+RCOUNT  EQU     10              ; the countdown
+RFIRE   EQU     11              ; what FIRE does, or SPECTATOR
+RKEYS   EQU     13
 
         ORG     $1000
 
@@ -35,16 +38,29 @@ LE2:    cmp     #ENSTATE
         jmp     LSTATE
 LE3:    jmp     LENTER
 
-; LSCREEN -- a fresh text screen: the kernel's TIA setup, every row blank,
-; the title. Between frames, in the overscan.
+; LSCREEN -- a fresh text screen: the kernel's TIA setup, the kernel blank,
+; the title, the seats' colours. Between frames, in the overscan.
 LSCREEN: jsr    DINIT
-        jsr     FNCLS
+        jsr     K36NEW
         lda     #0
         jsr     FNROWA
         ldx     #(STITLE)&$FF
         ldy     #(STITLE)>>8
         jsr     FNSTRXY
-        jmp     FNENDW
+        lda     #CGOLD
+        jsr     FNENDC
+        ldx     #3
+LSC1:   stx     MIDX
+        lda     SEATCOL,x
+        pha
+        lda     SEATROW,x
+        tax
+        pla
+        jsr     KBG
+        ldx     MIDX
+        dex
+        bpl     LSC1
+        rts
 
 ; ---------------------------------------------------------------------------
 ; The lobby: ENENTER sets the screen up, ENSTATE redraws what changed. The
@@ -52,29 +68,22 @@ LSCREEN: jsr    DINIT
 ; cleared when the last is done.
 LENTER: lda     #BKLOBBY
         sta     MSCR
+        lda     #2
+        sta     VBLANK
         jsr     LSCREEN
-        lda     #$FF
-        sta     MBGMSK
         lda     #0
         sta     SNOPOLL
         sta     LBELL
         lda     #$FF
         sta     LSPEC
         sta     LRDY
-        lda     #$FF
-        sta     MBAR
-        lda     #17
+        lda     #RKEYS
         jsr     FNROWA
-        ldx     #(SSTICK)&$FF
-        ldy     #(SSTICK)>>8
+        ldx     #(SKEYS)&$FF
+        ldy     #(SKEYS)>>8
         jsr     FNSTRXY
-        jsr     FNENDW
-        lda     #19
-        jsr     FNROWA
-        ldx     #(SLEAVE)&$FF
-        ldy     #(SLEAVE)>>8
-        jsr     FNSTRXY
-        jsr     FNENDW
+        lda     #CHINT
+        jsr     FNENDC
 LSTATE: lda     #1
         sta     MCOMP
         lda     MENT            ; a state inside a frame's overscan: no fresh
@@ -84,24 +93,28 @@ LSTATE: lda     #1
 LST1:   jmp     SLOOP
 
 ; LCOMPOSE -- one row of the lobby's redraw a frame, from the vblank:
-; steps 1-8 are the seats' two rows, then the rest.
+; steps 1-4 are the seats' rows, then the rest.
 LCOMPOSE: lda   MCOMP
         bne     LC0
         rts
 LC0:    inc     MCOMP
-        cmp     #9
+        cmp     #5
         bcc     LC0A
         jmp     LC5
+; a seat: '*' for you, the name (9), the species (8), READY or COMPUTER
+; right-aligned at 34
 LC0A:   sec
         sbc     #1
-        lsr     a
         sta     MIDX            ; the seat
-        bcc     LC0B
-        jmp     LCSPEC
-LC0B:   tax
+        tax
         lda     SEATROW,x
         jsr     FNROWA
+        lda     #' '
         ldx     MIDX
+        cpx     HSEAT
+        bne     LC0B
+        lda     #'*'            ; you
+LC0B:   jsr     FNCHR
         lda     PLOFS,x
         tax
         ldy     #8              ; the name, to its NUL
@@ -118,24 +131,6 @@ LC2:    tya                     ; pad to 9
         ldx     MIDX
         lda     PLOFS,x
         tax
-        lda     FNRPLY+SPLAYER+PLFLAGS,x
-        and     #PF_READY
-        beq     LC3
-        lda     #'O'
-        jsr     FNCHR
-        lda     #'K'
-        jsr     FNCHR
-LC3:    jmp     FNENDW
-LCSPEC: ldx     MIDX
-        lda     SEATROW,x
-        clc
-        adc     #1
-        jsr     FNROWA
-        lda     #' '
-        jsr     FNCHR
-        ldx     MIDX
-        lda     PLOFS,x
-        tax
         lda     FNRPLY+SPLAYER+PLSPEC,x
         and     #7
         asl     a
@@ -148,16 +143,27 @@ LC4:    lda     SPNAME,x
         inx
         dey
         bne     LC4
-        lda     MIDX
-        cmp     HSEAT
-        bne     LC4A
-        lda     #' '
-        jsr     FNCHR
-        lda     #'*'            ; you
-        jsr     FNCHR
-LC4A:   jmp     FNENDW
-; step 5: the countdown, the FIRE line, my own flags; then done.
-LC5:    ldx     HSEAT
+        lda     #9
+        jsr     FNSPC
+        ldx     MIDX
+        lda     PLOFS,x
+        tax
+        lda     FNRPLY+SPLAYER+PLFLAGS,x
+        ldx     #(SCPU)&$FF
+        ldy     #(SCPU)>>8
+        lsr     a               ; PF_AI
+        bcs     LC4A
+        ldx     #(SOK)&$FF
+        ldy     #(SOK)>>8
+        lsr     a               ; PF_READY
+        bcs     LC4A
+        jmp     FNENDW
+LC4A:   jsr     FNSTRXY
+        jmp     FNENDW
+; step 5: my own flags, the FIRE line; step 6: the countdown, then done.
+LC5:    cmp     #6
+        bcs     LCCNT
+        ldx     HSEAT
         cpx     #4
         bcs     LC6
         lda     PLOFS,x
@@ -168,8 +174,10 @@ LC5:    ldx     HSEAT
         lda     FNRPLY+SPLAYER+PLFLAGS,x
         and     #PF_READY
         sta     LRDY
-LC6:    lda     #18
+LC6:    lda     #RFIRE
         jsr     FNROWA
+        lda     #' '
+        jsr     FNCHR
         ldx     #(SREADY)&$FF
         ldy     #(SREADY)>>8
         lda     LRDY
@@ -182,9 +190,11 @@ LC7:    lda     HSEAT           ; no seat: we only watch
         ldx     #(SSPECT)&$FF
         ldy     #(SSPECT)>>8
 LC7A:   jsr     FNSTRXY
-        jsr     FNENDW
-        lda     #14
+        jmp     FNENDW
+LCCNT:  lda     #RCOUNT
         jsr     FNROWA
+        lda     #' '
+        jsr     FNCHR
         lda     FNRPLY+SHCOUNT+1
         bmi     LC8             ; -1: waiting for the others
         ldx     #(SSTART)&$FF
@@ -275,30 +285,24 @@ LA9:    rts
 STICK:  rts
 
 PLOFS:  DB      0,PLSIZE,2*PLSIZE,3*PLSIZE
-SEATROW: DB     RSEAT,RSEAT+3,RSEAT+6,RSEAT+9
+SEATROW: DB     RSEAT,RSEAT+2,RSEAT+4,RSEAT+6
+SEATCOL: DB     CPLAY0,CPLAY1,CPLAY2,CPLAY3
 SPNAME: DB      "MECHTRONGOLLUMERPACKER  BONZOID SPHEROIDFLAPPER LEGGITE HUMANOID"
 
-STITLE: DB      "  M.U.L.E.",0
-SSTICK: DB      "STICK: RACE",0
-SLEAVE: DB      "RESET: LEAVE",0
+STITLE: DB      " M.U.L.E.",0
+SKEYS:  DB      " STICK: RACE      RESET: LEAVE",0
 SREADY: DB      "FIRE: READY",0
 SUNRDY: DB      "FIRE: WAIT",0
 SSTART: DB      "STARTS IN ",0
-SWAIT:  DB      "  WAITING",0
-SSPECT: DB      " SPECTATOR",0
-
-; The rows: the seats' pairs in their colours.
-MBGT:   DB      CBLACK,CBLACK
-        DB      CPLAY0,CPLAY0,CBLACK
-        DB      CPLAY1,CPLAY1,CBLACK
-        DB      CPLAY2,CPLAY2,CBLACK
-        DB      CPLAY3,CPLAY3,CBLACK
-        DB      CBLACK,CBLACK,CBLACK,CBLACK,CBLACK,CBLACK,CBLACK
-        DB      CBLACK
+SWAIT:  DB      "WAITING",0
+SSPECT: DB      "SPECTATOR",0
+SOK:    DB      "   READY",0
+SCPU:   DB      "COMPUTER",0
 
         INCLUDE "mlib.inc"
         INCLUDE "sound.inc"
         INCLUDE "scrloop.inc"
-        INCLUDE "disptext.inc"
+        INCLUDE "disp36.inc"
+        INCLUDE "k36back.inc"
 
         END

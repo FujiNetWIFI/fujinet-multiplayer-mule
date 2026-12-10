@@ -3,7 +3,9 @@
 ; /tables?bin=1 is a count and then 33-byte records (id[8], name[20],
 ; players[5] "n / 4"). The stick picks, FIRE joins -- the id goes into path
 ; buffer 1 and appkey 17, and the first /state takes a seat (the lobby bank
-; takes it from there). RIGHT asks again.
+; takes it from there). RIGHT asks again. On the 36-column kernel
+; (disp36.inc): a table a row, its whole name and its players, the chosen
+; one on red.
 
         CPU     6502
         INCLUDE "vcs.inc"
@@ -12,12 +14,16 @@
 MHASINP EQU     1
 MHASDEC EQU     0
 MHASCMP EQU     0
+TCOLS   EQU     K36COL
 
         INCLUDE "../build/tail.inc"
 
 LSEL    EQU     PV+0            ; the list cursor
 LCNT    EQU     PV+1            ; tables in the list
 RL0     EQU     3               ; the list's first row
+RSTAT   EQU     12              ; LOADING, JOINING, NO TABLES
+RKEYS   EQU     13
+NAMEW   EQU     20              ; a table's name
 
         ORG     $1000
 
@@ -59,10 +65,7 @@ LLIST:  lda     #BKTABLE
 LL0:    jsr     LSCREEN
         lda     #0
         sta     LCNT
-        sta     MBGMSK
-        lda     #$FF
-        sta     MBAR
-        lda     #RL0
+        lda     #RSTAT
         jsr     FNROWA
         lda     HFLAGS
         and     #HFTBL
@@ -86,21 +89,23 @@ LL1:    ldx     #(SLOAD)&$FF
         jsr     QACT
         jmp     SLOOPF
 
-; LSCREEN -- a fresh text screen: the kernel's TIA setup, every row blank,
+; LSCREEN -- a fresh text screen: the kernel's TIA setup, the kernel blank,
 ; the title. Between frames, in the overscan.
-LSCREEN: jsr    DINIT
-        jsr     FNCLS
+LSCREEN: lda    #2
+        sta     VBLANK
+        jsr     DINIT
+        jsr     K36NEW
         lda     #0
         jsr     FNROWA
         ldx     #(STITLE)&$FF
         ldy     #(STITLE)>>8
         jsr     FNSTRXY
-        jmp     FNENDW
+        lda     #CGOLD
+        jmp     FNENDC
 
 ; ---------------------------------------------------------------------------
 ; ENTABLE: the list is in the window (or HFERR says it is not).
 LTABLE: lda     #0
-        sta     MBGMSK
         sta     LSEL
         sta     LCNT
         lda     HFLAGS
@@ -112,22 +117,21 @@ LTABLE: lda     #0
         lda     #MAXTBL
 LT0:    sta     LCNT
 LT1:    jsr     LSCREEN
-        lda     #1
+        lda     #2
         jsr     FNROWA
-        ldx     #(STABLS)&$FF
-        ldy     #(STABLS)>>8
+        ldx     #(SHEAD)&$FF
+        ldy     #(SHEAD)>>8
         jsr     FNSTRXY
-        jsr     FNENDW
+        lda     #CHINT
+        jsr     FNENDC
         lda     LCNT
         bne     LT2
-        lda     #RL0
+        lda     #RSTAT
         jsr     FNROWA
         ldx     #(SNONE)&$FF
         ldy     #(SNONE)>>8
         jsr     FNSTRXY
         jsr     FNENDW
-        lda     #$FF
-        sta     MBAR
         jmp     LT4
 LT2:    lda     #0
         sta     MIDX
@@ -135,27 +139,33 @@ LT3:    lda     MIDX
         clc
         adc     #RL0
         jsr     FNROWA
+        lda     #' '
+        jsr     FNCHR
         jsr     LRECP
         ldy     #TBNAME
+        ldx     #NAMEW
+        jsr     LRFLD
+        txa                     ; pad the name to its 20, then 5 more
+        clc
+        adc     #5
+        jsr     FNSPC
+        ldy     #TBPLYRS
+        ldx     #5
         jsr     LRFLD
         jsr     FNENDW
         inc     MIDX
         lda     MIDX
         cmp     LCNT
         bne     LT3
+        lda     #CRED           ; the cursor: the first table
         jsr     LSEAT
-LT4:    lda     #18
+LT4:    lda     #RKEYS
         jsr     FNROWA
-        ldx     #(SJOIN)&$FF
-        ldy     #(SJOIN)>>8
+        ldx     #(SKEYS)&$FF
+        ldy     #(SKEYS)>>8
         jsr     FNSTRXY
-        jsr     FNENDW
-        lda     #19
-        jsr     FNROWA
-        ldx     #(SRELD)&$FF
-        ldy     #(SRELD)>>8
-        jsr     FNSTRXY
-        jsr     FNENDW
+        lda     #CHINT
+        jsr     FNENDC
         lda     #1
         sta     SNOPOLL
         jmp     SLOOPF
@@ -177,32 +187,25 @@ LRP3:   dex
         bne     LRP1
 LRP2:   rts
 
-; LRFLD -- append the record's field at Y, up to 12 characters, to its NUL.
-LRFLD:  ldx     #FNTCOL
-LRF1:   lda     (FNPTRL),y
+; LRFLD -- append the record's field at Y, up to X characters, to its NUL.
+; X is left as the characters short of X.
+LRFLD:  lda     (FNPTRL),y
         beq     LRF2
         sta     FNRSEL+FH_TCHR
         iny
         dex
-        bne     LRF1
+        bne     LRFLD
 LRF2:   rts
 
-; LSEAT -- the cursor: the bar, and the chosen table's seats.
-LSEAT:  lda     LSEL
+; LSEAT -- the cursor's row (table LSEL) on background A: CRED to show it,
+; CBLACK to take it away.
+LSEAT:  pha
+        lda     LSEL
         clc
         adc     #RL0
-        sta     MBAR
-        lda     #13
-        jsr     FNROWA
-        ldx     #(SSEATS)&$FF
-        ldy     #(SSEATS)>>8
-        jsr     FNSTRXY
-        lda     LSEL
-        sta     MIDX
-        jsr     LRECP
-        ldy     #TBPLYRS
-        jsr     LRFLD
-        jmp     FNENDW
+        tax
+        pla
+        jmp     KBG
 
 ; LJOIN -- the chosen table's id into path buffer 1 and appkey 17, then the
 ; first /state, which takes the seat.
@@ -257,7 +260,7 @@ LJ3:    lda     HFLAGS
         sta     SNOPOLL
         lda     #1
         sta     NPOLL
-        lda     #RL0
+        lda     #RSTAT
         jsr     FNROWA
         ldx     #(SJOINS)&$FF
         ldy     #(SJOINS)>>8
@@ -285,7 +288,10 @@ APPVBL: jsr     SNDRUN
         beq     LA1
         lda     LSEL
         beq     LA1
+        lda     #CBLACK
+        jsr     LSEAT
         dec     LSEL
+        lda     #CRED
         jsr     LSEAT
 LA1:    lda     MINP
         and     #IN_DOWN
@@ -295,7 +301,10 @@ LA1:    lda     MINP
         adc     #1
         cmp     LCNT
         bcs     LA2
-        sta     LSEL
+        lda     #CBLACK
+        jsr     LSEAT
+        inc     LSEL
+        lda     #CRED
         jsr     LSEAT
 LA2:    lda     MINP
         and     #IN_RIGHT
@@ -319,22 +328,19 @@ LA4:    rts
 
 STICK:  rts
 
-STITLE: DB      "  M.U.L.E.",0
-STABLS: DB      "   TABLES",0
-SLOAD:  DB      "  LOADING",0
+STITLE: DB      " M.U.L.E.   TABLES",0
+SHEAD:  DB      " TABLE                   PLAYERS",0
+SLOAD:  DB      " LOADING",0
 SNONE:  DB      " NO TABLES",0
-SSEATS: DB      "SEATS ",0
-SJOIN:  DB      "FIRE: JOIN",0
-SRELD:  DB      "RIGHT:RELOAD",0
-SJOINS: DB      "  JOINING",0
+SKEYS:  DB      " FIRE: JOIN      RIGHT: RELOAD",0
+SJOINS: DB      " JOINING",0
 SROOM:  DB      "/?table=",0
-
-MBGT:   DB      0
 
         INCLUDE "mlib.inc"
         INCLUDE "appkey.inc"
         INCLUDE "sound.inc"
         INCLUDE "scrloop.inc"
-        INCLUDE "disptext.inc"
+        INCLUDE "disp36.inc"
+        INCLUDE "k36back.inc"
 
         END

@@ -16,21 +16,21 @@
 MHASINP EQU     1
 MHASDEC EQU     0
 MHASCMP EQU     0
+TCOLS   EQU     K36COL
 
         INCLUDE "../build/tail.inc"
 
 ; The keyboard (bsname.asm's): three rows of twelve, A-Z and 0-9, then OK,
-; DEL.
+; DEL. On the 36-column kernel (disp36.inc) a key is three columns, the
+; chosen one in brackets on a red row.
 KSEL    EQU     PV+0
 KGRIDW  EQU     12
 KCELLS  EQU     36
 KOK     EQU     KCELLS
 KDEL    EQU     KCELLS+1
 KLAST   EQU     KDEL
-RNNAME  EQU     4
-RNGRID  EQU     7
-RNCTRL  EQU     11
-RNPICK  EQU     14
+RNNAME  EQU     3
+RNKEYS  EQU     13
 
         ORG     $1000
 
@@ -68,7 +68,6 @@ BCL2:   txa
         lda     #$FF
         sta     HSCRB
         sta     HSEAT
-        sta     MBAR
         jsr     FNARM
         jsr     FNCHK
         beq     BTITLE
@@ -81,31 +80,37 @@ BHALT:  jmp     BHALT
 
 ; ---------------------------------------------------------------------------
 BTITLE: jsr     DINIT
-        jsr     FNCLS
-        lda     #4
+        jsr     K36NEW
+        lda     #3
         ldx     #(STITL1)&$FF
         ldy     #(STITL1)>>8
-        jsr     BROW
-        lda     #6
+        jsr     BROWS
+        lda     #CGOLD
+        jsr     FNENDC
+        lda     #5
         ldx     #(STITL2)&$FF
         ldy     #(STITL2)>>8
         jsr     BROW
-        lda     #10
+        lda     #7
         ldx     #(STITL3)&$FF
         ldy     #(STITL3)>>8
         jsr     BROW
-        lda     #18
+        lda     #11
         ldx     #(STITL4)&$FF
         ldy     #(STITL4)>>8
-        jsr     BROW
+        jsr     BROWS
+        lda     #CHINT
+        jsr     FNENDC
         lda     #0
         sta     VBLANK
         jmp     DFRESH
 
-; BROW -- text row A = the string at X/Y.
-BROW:   jsr     FNROWA
-        jsr     FNSTRXY
+; BROW -- text row A = the string at X/Y. BROWS leaves it to be ended
+; (FNENDC, in a colour).
+BROW:   jsr     BROWS
         jmp     FNENDW
+BROWS:  jsr     FNROWA
+        jmp     FNSTRXY
 
 APPVBL: jsr     SNDRUN
         lda     KMODE
@@ -121,6 +126,8 @@ KMODE   EQU     PV+1            ; 0 the title, 1 the keyboard
 NMLEN   EQU     PV+2            ; the name's length (the keyboard)
 EPLEN   EQU     PV+3            ; the endpoint's length (the room appkey)
 TBLEN   EQU     PV+4            ; the table id's length
+KNEW    EQU     PV+5            ; keyboard rows to redraw: the cursor's,
+KOLD    EQU     PV+6            ;   and the one it left; $FF none
 
 ; ---------------------------------------------------------------------------
 ; BSTART -- FIRE on the title: the appkeys, blind, then on.
@@ -283,65 +290,71 @@ STABEQ: DB      "table="
 
 ; ---------------------------------------------------------------------------
 ; The keyboard.
-KBEGIN: jsr     DINIT
-        jsr     FNCLS
+KBEGIN: lda     #2
+        sta     VBLANK
+        jsr     DINIT
+        jsr     K36NEW
         lda     #1
         sta     KMODE
         lda     #0
         sta     KSEL
         sta     NMLEN
+        lda     #$FF
+        sta     KNEW
+        sta     KOLD
         lda     #PBNAME
         jsr     FNWSEL
         jsr     FNWRST
         lda     #1
         ldx     #(SNAME)&$FF
         ldy     #(SNAME)>>8
-        jsr     BROW
-        ldx     #0
-KB1:    stx     MIDX
-        txa
-        clc
-        adc     #RNGRID
-        jsr     FNROWA
-        lda     MIDX
-        asl     a
-        asl     a
-        sta     MTMP
-        asl     a
-        adc     MTMP            ; row * 12
-        tax
-        ldy     #KGRIDW
-KB2:    lda     KCHARS,x
-        jsr     FNCHR
-        inx
-        dey
-        bne     KB2
-        jsr     FNENDW
-        ldx     MIDX
-        inx
-        cpx     #3
-        bne     KB1
-        lda     #RNCTRL
-        ldx     #(SCTRL)&$FF
-        ldy     #(SCTRL)>>8
-        jsr     BROW
-        lda     #18
+        jsr     BROWS
+        lda     #CHINT
+        jsr     FNENDC
+        lda     #RNKEYS
         ldx     #(SKFOOT)&$FF
         ldy     #(SKFOOT)>>8
-        jsr     BROW
-        jsr     KDRAW
+        jsr     BROWS
+        lda     #CHINT
+        jsr     FNENDC
+        ldx     #3
+KB1:    txa
+        pha
+        jsr     KROW
+        pla
+        tax
+        dex
+        bpl     KB1
+        jsr     KNAME
         lda     #0
         sta     VBLANK
         jmp     DFRESH
 
+; KAPP -- the keyboard's vblank: a row left to redraw after a move, or the
+; stick and the button. A move redraws the cursor's row this frame and the
+; row it left the next: a row is most of the vblank.
 KAPP:   jsr     INREPT
+        ldx     KNEW
+        bmi     KAP1
+        lda     #$FF
+        sta     KNEW
+        txa
+        jmp     KROW
+KAP1:   ldx     KOLD
+        bmi     KAP2
+        lda     #$FF
+        sta     KOLD
+        txa
+        jmp     KROW
+KAP2:   jsr     KROWOF          ; the cursor's row before the move
+        sta     KOLD
         lda     MINP
         and     #IN_LEFT
         beq     KA1
         lda     KSEL
         beq     KA1
         dec     KSEL
-        jsr     KDRAW
+        jmp     KMOVED
 KA1:    lda     MINP
         and     #IN_RIGHT
         beq     KA2
@@ -349,7 +362,7 @@ KA1:    lda     MINP
         cmp     #KLAST
         bcs     KA2
         inc     KSEL
-        jsr     KDRAW
+        jmp     KMOVED
 KA2:    lda     MINP
         and     #IN_UP
         beq     KA3
@@ -358,7 +371,7 @@ KA2:    lda     MINP
         sbc     #KGRIDW
         bcc     KA3
         sta     KSEL
-        jsr     KDRAW
+        jmp     KMOVED
 KA3:    lda     MINP
         and     #IN_DOWN
         beq     KA4
@@ -371,8 +384,10 @@ KA3:    lda     MINP
         bcc     KA3A
         lda     #KOK
 KA3A:   sta     KSEL
-        jsr     KDRAW
-KA4:    lda     MINP
+        jmp     KMOVED
+KA4:    lda     #$FF            ; no move
+        sta     KOLD
+        lda     MINP
         and     #IN_FIRE
         beq     KA9
         lda     KSEL
@@ -387,14 +402,23 @@ KA4:    lda     MINP
         lda     KCHARS,x
         sta     FNRSEL+FH_PATHC
         inc     NMLEN
-        jmp     KDRAW
+        jmp     KNAME
 KBS:    lda     NMLEN
         beq     KA9
         lda     #FP_POPCH
         sta     FNRSEL+FH_PATHO
         dec     NMLEN
-        jmp     KDRAW
+        jmp     KNAME
 KA9:    rts
+
+; KMOVED -- the cursor moved: its row now, and the one it left if another.
+KMOVED: jsr     KROWOF
+        sta     KNEW
+        cmp     KOLD
+        bne     KMV1
+        lda     #$FF
+        sta     KOLD
+KMV1:   rts
 
 ; OK: write the name back for the next FujiNet game, then the tables.
 KOKAY:  lda     NMLEN
@@ -414,9 +438,9 @@ KOK1:   lda     #ENLIST
         lda     #BKTABLE
         jmp     MGOTO
 
-; KDRAW -- the name so far (the cart renders its own buffer: the console
-; cannot read it back), the cursor's cell, the bar.
-KDRAW:  lda     #PBNAME
+; KNAME -- the name so far: the cart renders its own buffer (the console
+; cannot read it back).
+KNAME:  lda     #PBNAME
         jsr     FNWSEL
         lda     #0
         sta     FNRSEL+FH_BSL
@@ -424,64 +448,105 @@ KDRAW:  lda     #PBNAME
         sta     FNRSEL+FH_BDH
         lda     #RNNAME
         sta     FNRSEL+FH_BDL
-        lda     #FNTCOL
+        lda     #NAMEMAX
         sta     FNRSEL+FH_BCNT
         lda     #FB_PATH
-        jsr     FNBLIT
-        lda     #RNPICK
-        jsr     FNROWA
-        lda     #'>'
-        jsr     FNCHR
-        lda     KSEL
-        cmp     #KCELLS
-        bcs     KD1
-        tax
-        lda     KCHARS,x
-        jsr     FNCHR
-        lda     #'<'
-        jsr     FNCHR
-        jmp     KD2
-KD1:    ldx     #(SOK)&$FF
-        ldy     #(SOK)>>8
-        cmp     #KOK
-        beq     KD1A
-        ldx     #(SDEL)&$FF
-        ldy     #(SDEL)>>8
-KD1A:   jsr     FNSTRXY
-KD2:    jsr     FNENDW
-        lda     KSEL
-        cmp     #KCELLS
-        bcc     KD3
-        lda     #RNCTRL
-        sta     MBAR
-        rts
-KD3:    ldx     #RNGRID-1
-KD4:    inx
-        sec
+        jmp     FNBLIT
+
+; KROWOF -- A = the cursor's keyboard row: 0-2 the grid, 3 OK and DEL.
+KROWOF: lda     KSEL
+        ldx     #0
+KRO1:   cmp     #KGRIDW
+        bcc     KRO2
         sbc     #KGRIDW
-        bcs     KD4
-        stx     MBAR
+        inx
+        cpx     #3
+        bne     KRO1
+KRO2:   txa
         rts
 
-STITL1: DB      "  M.U.L.E.",0
-STITL2: DB      " TOURNAMENT",0
-STITL3: DB      " ATARI 2600",0
-STITL4: DB      "FIRE: START",0
-SNAME:  DB      " YOUR NAME",0
-SCTRL:  DB      " OK   DEL",0
-SKFOOT: DB      "FIRE PICKS",0
-SOK:    DB      "OK<",0
-SDEL:   DB      "DEL<",0
+; KROW -- draw keyboard row A (0-2 the grid, 3 OK and DEL): its keys, the
+; chosen one in brackets, and the row red when the cursor is on it.
+KROW:   sta     MIDX
+        jsr     KROWOF
+        ldy     #CBLACK
+        cmp     MIDX
+        bne     KR1
+        ldy     #CRED
+KR1:    ldx     MIDX
+        lda     KSCRROW,x
+        tax
+        tya
+        jsr     KBG
+        ldx     MIDX
+        lda     KSCRROW,x
+        jsr     FNROWA
+        lda     MIDX
+        cmp     #3
+        beq     KROK
+        asl     a               ; the row's first key: row * 12
+        asl     a
+        sta     MTMP
+        asl     a
+        adc     MTMP
+        tax
+        ldy     #KGRIDW
+KR2:    jsr     KOPEN
+        lda     KCHARS,x
+        jsr     FNCHR
+        jsr     KSHUT
+        inx
+        dey
+        bne     KR2
+        jmp     FNENDW
+KROK:   lda     #12
+        jsr     FNSPC
+        ldx     #KOK
+        jsr     KOPEN
+        lda     #'O'
+        jsr     FNCHR
+        lda     #'K'
+        jsr     FNCHR
+        jsr     KSHUT
+        lda     #4
+        jsr     FNSPC
+        ldx     #KDEL
+        jsr     KOPEN
+        lda     #'D'
+        jsr     FNCHR
+        lda     #'E'
+        jsr     FNCHR
+        lda     #'L'
+        jsr     FNCHR
+        jsr     KSHUT
+        jmp     FNENDW
+
+; KOPEN / KSHUT -- '[' / ']' if key X is the cursor's, else ' '. Keep X, Y.
+KOPEN:  lda     #'['
+        bne     KSH1
+KSHUT:  lda     #']'
+KSH1:   cpx     KSEL
+        beq     KSH2
+        lda     #' '
+KSH2:   jmp     FNCHR
+
+KSCRROW: DB     5,7,9,11        ; the keyboard's rows on the screen
+
+STITL1: DB      "              M.U.L.E.",0
+STITL2: DB      "             TOURNAMENT",0
+STITL3: DB      "             ATARI 2600",0
+STITL4: DB      "             FIRE: START",0
+SNAME:  DB      "YOUR NAME",0
+SKFOOT: DB      "STICK: MOVE    FIRE: PICK",0
 KCHARS: DB      "ABCDEFGHIJKL"
         DB      "MNOPQRSTUVWX"
         DB      "YZ0123456789"
-
-MBGT:   DB      0
 
         INCLUDE "../build/endpoint.inc"
         INCLUDE "mlib.inc"
         INCLUDE "appkey.inc"
         INCLUDE "sound.inc"
-        INCLUDE "disptext.inc"
+        INCLUDE "disp36.inc"
+        INCLUDE "k36back.inc"
 
         END

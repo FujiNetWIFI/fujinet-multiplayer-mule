@@ -1,10 +1,10 @@
 # Makefile -- a wrapper; build.sh is the build.
 #
-# 6502 for Macroassembler AS on the FujiNet 2600 cartridge (fn-2600), so it
+# 6502 for Macroassembler AS on the FujiNet 2600 cartridge (pico/atari-2600), so it
 # stands beside intv/ and astrocade/ rather than in the MekkoGX build.
 
 ENDPOINT ?= http://fujinet.online:9900
-FUJI_FIRMWARE ?= $(HOME)/Workspace/fn-2600
+FUJI_FIRMWARE ?= $(HOME)/Workspace/fujinet-firmware
 MAME_DIR ?= $(HOME)/Workspace/mame
 SECS ?= 300
 

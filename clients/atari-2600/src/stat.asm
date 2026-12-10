@@ -1,10 +1,12 @@
 ; stat.asm -- bank 3: the status summary (phase 7) and game over (phase 8).
 ;
-; MekkoGX status.c, as text. Each seat is a band of four rows in its colour:
-; its name (and OK once it has pressed), then money, land and the total, with
-; its placing as a big digit at the left (the text kernel's MHASDIG). Land is the server's ScoreOf: 500 a plot, and for a plot with a
-; M.U.L.E. the outfit (25 a good's step) plus 35. Under the bands, the
-; colony's total -- which is in the reply's second slice, bytes 512-549.
+; MekkoGX status.c, as text, on the 36-column kernel (disp36.inc). Each seat
+; is a row in its colour: its placing, '*' once it has pressed, its name,
+; money, land, goods and the total. Land is the server's ScoreOf: 500 a
+; plot, and for a plot with a M.U.L.E. the outfit (25 a good's step) plus
+; 35; goods are what the total leaves. Under the seats, the colony's total --
+; which is in the reply's second slice, bytes 512-549 -- and the message
+; (banks 13/14) on rows 9-12.
 ;
 ; The summary waits for every human's button (/ready). The Atari draws it
 ; for 410 jiffies first, so FIRE is taken from then on; the bell says so.
@@ -18,8 +20,7 @@ MHASINP EQU     1
 MHASDEC EQU     1
 MHASCMP EQU     0
 MHASMSG EQU     1
-MHASDIG EQU     1
-TICKROW EQU     20
+TCOLS   EQU     K36COL
 
         INCLUDE "../build/tail.inc"
 
@@ -36,8 +37,10 @@ SRDY    EQU     PV+9            ; my PF_READY
 SEL0    EQU     PV+10           ; elapsed jiffies at the arrival, 16 bits
 SEL1    EQU     PV+11
 SMSGK   EQU     PV+12           ; the message said: 1 press, 2 the rating
-MPFT    EQU     PV+13           ; the text kernel's digit, a row's PF1 (21)
-DGROW   EQU     PV+34           ;   and the row's being drawn
+
+RSEAT   EQU     3               ; the seats' rows, 3-6
+RCOLONY EQU     7
+RFOOT   EQU     13              ; (the message is rows 9-12, strcode.inc)
 
 DRAWN   EQU     410             ; jiffies the Atari spends drawing
 
@@ -60,21 +63,31 @@ SSETUP: lda     #BKSTAT
         lda     #2
         sta     VBLANK
         jsr     DINIT
-        jsr     FNCLS
-        lda     #$FF
-        sta     MBGMSK
-        sta     MBAR
+        jsr     K36NEW
+        ldx     #3              ; the seats' colours
+SSU1:   stx     MIDX
+        lda     SEATCOL,x
+        pha
+        lda     SEATROW,x
+        tax
+        pla
+        jsr     KBG
+        ldx     MIDX
+        dex
+        bpl     SSU1
+        lda     #2              ; the heading
+        jsr     FNROWA
+        ldx     #(SHEAD)&$FF
+        ldy     #(SHEAD)>>8
+        jsr     FNSTRXY
+        lda     #CHINT
+        jsr     FNENDC
         lda     #0
         sta     SNOPOLL
         sta     SPRESS
         sta     SBELL
         sta     SMSGK
         sta     MSGCNT
-        ldx     #FNTROW-1       ; no digits until the seats' names come
-        lda     #PFEDGE
-SSU1:   sta     MPFT,x
-        dex
-        bpl     SSU1
 SSTATE: lda     #1
         sta     MCOMP
         lda     SMSGK           ; the press message was wanted: now
@@ -135,80 +148,84 @@ SLC1:   cmp     FNSECH
 SLC2:   rts
 
 ; ---------------------------------------------------------------------------
-; SCOMPOSE -- one row of the redraw a frame, from the vblank (a row and a
-; number are most of the vblank's 2800 cycles): steps 1-16 are the seats'
-; four rows each, then the title, the colony, row 18 (SPECTATOR when we
-; have no seat), the footer. HFNEW is cleared
-; at the end.
+; SCOMPOSE -- the redraw, a step a frame from the vblank. A number is the
+; most a step prints (MDEC's subtractions are most of the vblank's 2,100
+; cycles), so a seat's row is six steps: its placing and name, then money,
+; land summed, land printed, goods, the total. The cart holds the row's
+; characters until FNENDW, and nothing else composes in between. Then the
+; title, row 1, the colony (two steps), the footer; HFNEW is cleared at the
+; end.
 SCOMPOSE: lda   MCOMP
         bne     SC0
         rts
 SC0:    inc     MCOMP
-        cmp     #17
+        cmp     #25
         bcc     SC1
         bne     SC0A
         jmp     SCTITLE
-SC0A:   cmp     #18
+SC0A:   cmp     #26
         bne     SC0B
-        jmp     SCCOL
-SC0B:   cmp     #19
+        jmp     SCROW1
+SC0B:   cmp     #27
         bne     SC0C
-        lda     #18             ; SPECTATOR (no seat), or a blank row
-        jsr     FNROWA
-        ldx     HSEAT
-        cpx     #4
-        bcc     SC0D
-        ldx     #(SSPECT)&$FF
-        ldy     #(SSPECT)>>8
-        jsr     FNSTRXY
-SC0D:   jmp     FNENDW
-SC0C:   jmp     SCLAST
+        jmp     SCCOL
+SC0C:   cmp     #28
+        bne     SC0D
+        jmp     SCCOLN
+SC0D:   jmp     SCLAST
 SC1:    sec
         sbc     #1
-        tay
-        and     #3
-        sta     MTMP2           ; the row within the band
+        ldx     #0              ; the seat: (step - 1) / 6
+SC1A:   cmp     #6
+        bcc     SC1B
+        sbc     #6
+        inx
+        bne     SC1A
+SC1B:   stx     MIDX
+        tay                     ; the part
+        lda     PLOFS,x
+        tax                     ; X: the seat's record
         tya
-        lsr     a
-        lsr     a
-        sta     MIDX            ; the seat
-        tax
-        lda     SEATROW,x
-        clc
-        adc     MTMP2
-        jsr     FNROWA
-        lda     MTMP2
         beq     SCNAME
-        cmp     #1
-        beq     SCMONY
         cmp     #2
+        bcc     SCMONY
         beq     SCLAND
+        cmp     #4
+        JCC     SCLNDP
+        JEQ     SCGOOD
         jmp     SCTOT
 
-SCNAME: ldx     MIDX            ; the placing: the band's four digit rows
-        lda     PLOFS,x
-        tax
-        lda     FNRPLY+SPLAYER+PLRANK,x
+; the placing, '*' once pressed (the summary), the name padded to 8
+SCNAME: lda     FNRPLY+SPLAYER+PLRANK,x
         sec
         sbc     #1
         and     #3
+        sta     MTMP
         asl     a
-        asl     a
+        adc     MTMP            ; rank * 3
         tay
         ldx     MIDX
         lda     SEATROW,x
-        tax
-SCN1:   lda     DFONT,y         ; (the border's last pixel off: a gap
-        ora     #PFEDGE&$EF     ;   between it and the digit)
-        sta     MPFT,x
-        inx
+        jsr     FNROWA
+        ldx     #3
+SCN1:   lda     RANKS,y
+        jsr     FNCHR
         iny
-        tya
-        and     #3
+        dex
         bne     SCN1
         ldx     MIDX
         lda     PLOFS,x
         tax
+        lda     HPHASE
+        cmp     #PHSUMM
+        bne     SCN2
+        lda     FNRPLY+SPLAYER+PLFLAGS,x
+        and     #PF_READY
+        beq     SCN2
+        lda     #'*'
+        bne     SCN3
+SCN2:   lda     #' '
+SCN3:   jsr     FNCHR
         ldy     #8
 SC2:    lda     FNRPLY+SPLAYER+PLNAME,x
         beq     SC3
@@ -216,31 +233,12 @@ SC2:    lda     FNRPLY+SPLAYER+PLNAME,x
         inx
         dey
         bne     SC2
-SC3:    ldx     MIDX
-        lda     PLOFS,x
-        tax
-        lda     FNRPLY+SPLAYER+PLFLAGS,x
-        and     #PF_READY
+SC3:    tya
         beq     SC4
-        lda     HPHASE
-        cmp     #PHSUMM
-        bne     SC4
-        tya                     ; pad the name to 8, then "OK"
-        beq     SC3A
-        jsr     FNSPC
-SC3A:   lda     #'O'
-        jsr     FNCHR
-        lda     #'K'
-        jsr     FNCHR
-SC4:    jmp     FNENDW
+        jmp     FNSPC
+SC4:    rts
 
-SCMONY: ldx     #(SMONEY)&$FF
-        ldy     #(SMONEY)>>8
-        jsr     FNSTRXY
-        ldx     MIDX
-        lda     PLOFS,x
-        tax
-        lda     FNRPLY+SPLAYER+PLMONEY,x
+SCMONY: lda     FNRPLY+SPLAYER+PLMONEY,x
         sta     MNUM
         lda     FNRPLY+SPLAYER+PLMONEY+1,x
         jmp     SCNUM
@@ -272,29 +270,46 @@ SL1:    lda     FNRPLY+SMOWNER,x
         inc     SLANDH
 SL3:    dex
         bpl     SL1
-        ldx     #(SLANDS)&$FF
-        ldy     #(SLANDS)>>8
-        jsr     FNSTRXY
-        lda     SLAND
+        rts
+SCLNDP: lda     SLAND
         sta     MNUM
         lda     SLANDH
         jmp     SCNUM
 
-SCTOT:  ldx     #(STOTAL)&$FF
-        ldy     #(STOTAL)>>8
-        jsr     FNSTRXY
-        ldx     MIDX
-        lda     PLOFS,x
-        tax
-        lda     FNRPLY+SPLAYER+PLSCORE,x
+; goods: the total less money and land (the server's ScoreOf), never below 0
+SCGOOD: lda     FNRPLY+SPLAYER+PLSCORE,x
+        sec
+        sbc     FNRPLY+SPLAYER+PLMONEY,x
         sta     MNUM
         lda     FNRPLY+SPLAYER+PLSCORE+1,x
-SCNUM:  sta     MNUMH
-        lda     #5
-        jsr     MDEC
+        sbc     FNRPLY+SPLAYER+PLMONEY+1,x
+        sta     MNUMH
+        bcc     SCG0
+        lda     MNUM
+        sec
+        sbc     SLAND
+        sta     MNUM
+        lda     MNUMH
+        sbc     SLANDH
+        bcs     SCNUM
+SCG0:   lda     #0
+        sta     MNUM
+        jmp     SCNUM
+
+SCTOT:  lda     FNRPLY+SPLAYER+PLSCORE,x
+        sta     MNUM
+        lda     FNRPLY+SPLAYER+PLSCORE+1,x
+        jsr     SCNUM
         jmp     FNENDW
 
-; the title, the colony, the footer, a row a frame
+; SCNUM -- ' ', then MNUM/A in five
+SCNUM:  sta     MNUMH
+        lda     #' '
+        jsr     FNCHR
+        lda     #5
+        jmp     MDEC
+
+; the title, row 1, the colony, the footer, a row a frame
 SCTITLE: lda    #0
         jsr     FNROWA
         lda     HPHASE
@@ -310,34 +325,24 @@ SCTITLE: lda    #0
 SCR1:   ldx     #(SOVER)&$FF
         ldy     #(SOVER)>>8
         jsr     FNSTRXY
-SCR2:   jmp     FNENDW
-SCCOL:  lda     #17
+SCR2:   lda     #CGOLD
+        jmp     FNENDC
+; row 1: game over, the first founder; else SPECTATOR (no seat) or nothing
+SCROW1: lda     #1
         jsr     FNROWA
-        ldx     #(SCOLS)&$FF
-        ldy     #(SCOLS)>>8
-        jsr     FNSTRXY
-        jsr     DEC24
-        jmp     FNENDW
-; my flag
-SCLAST:
-        lda     #0
-        sta     SRDY
+        lda     HPHASE
+        cmp     #PHOVER
+        beq     SCO0
         ldx     HSEAT
         cpx     #4
-        bcs     SCR3
-        lda     PLOFS,x
-        tax
-        lda     FNRPLY+SPLAYER+PLFLAGS,x
-        and     #PF_READY
-        sta     SRDY
-SCR3:   lda     HPHASE
-        cmp     #PHOVER
-        beq     SCOVER
-        jsr     FOOTER
-        jmp     SCDONE
-; game over: the first founder, and the rating
-SCOVER: lda     #19
-        jsr     FNROWA
+        bcc     SCR3
+        ldx     #(SSPECT)&$FF
+        ldy     #(SSPECT)>>8
+        jsr     FNSTRXY
+SCR3:   jmp     FNENDW
+SCO0:   ldx     #(SFOUND)&$FF
+        ldy     #(SFOUND)>>8
+        jsr     FNSTRXY
         ldx     #0
 SCO1:   lda     PLOFS,x
         tay
@@ -357,21 +362,42 @@ SCO3:   lda     FNRPLY+SPLAYER+PLNAME,x
         inx
         dey
         bne     SCO3
-SCO4:   ldx     #(SFOUND)&$FF
-        ldy     #(SFOUND)>>8
-        jsr     FNSTRXY
-        jsr     FNENDW
-        lda     #20
+SCO4:   jmp     FNENDW
+; the colony: its label, then (DEC24 is most of a vblank) its total
+SCCOL:  lda     #RCOLONY
         jsr     FNROWA
-        ldx     SRATE
-        cpx     #7
-        bcc     SCO5
-        ldx     #6
-SCO5:   lda     RATELO,x
-        ldy     RATEHI,x
-        tax
+        ldx     #(SCOLS)&$FF
+        ldy     #(SCOLS)>>8
         jsr     FNSTRXY
-        jsr     FNENDW
+        lda     #18
+        jmp     FNSPC
+SCCOLN: jsr     DEC24
+        jmp     FNENDW
+; my flag, and the footer
+SCLAST:
+        lda     #0
+        sta     SRDY
+        ldx     HSEAT
+        cpx     #4
+        bcs     SCR5
+        lda     PLOFS,x
+        tax
+        lda     FNRPLY+SPLAYER+PLFLAGS,x
+        and     #PF_READY
+        sta     SRDY
+SCR5:   lda     HPHASE
+        cmp     #PHOVER
+        beq     SCOVER
+        jsr     FOOTER
+        jmp     SCDONE
+; game over: what RESET does
+SCOVER: lda     #RFOOT
+        jsr     FNROWA
+        ldx     #(SLEAVE)&$FF
+        ldy     #(SLEAVE)>>8
+        jsr     FNSTRXY
+        lda     #CHINT
+        jsr     FNENDC
 SCDONE: lda     #0
         sta     MCOMP
         lda     HFLAGS
@@ -380,7 +406,7 @@ SCDONE: lda     #0
         rts
 
 ; FOOTER -- what FIRE does now.
-FOOTER: lda     #19
+FOOTER: lda     #RFOOT
         jsr     FNROWA
         ldx     #(SWAITD)&$FF
         ldy     #(SWAITD)>>8
@@ -395,7 +421,8 @@ FOOTER: lda     #19
         ldx     #(SPRESSS)&$FF
         ldy     #(SPRESSS)>>8
 FT1:    jsr     FNSTRXY
-        jmp     FNENDW
+        lda     #CHINT
+        jmp     FNENDC
 
 ; SDRAWN -- carry set once the summary has been up DRAWN jiffies (the
 ; elapsed at the last arrival, plus the frames since).
@@ -418,8 +445,9 @@ SDRAWN: lda     MFRAME
         cmp     #(DRAWN)&$FF
 SDR1:   rts
 
-; DEC24 -- STOT0-2 as up to 8 digits, no leading zeros. Repeated
-; subtraction by powers of ten, 24 bits (a colony total under 16.7 million).
+; DEC24 -- STOT0-2 in 8 characters, right-aligned (spaces for the leading
+; zeros). Repeated subtraction by powers of ten, 24 bits (a colony total
+; under 16.7 million).
 DEC24:  ldx     #0
         stx     MDGT            ; bit 7: a digit has printed
 D241:   ldy     #0
@@ -450,8 +478,10 @@ D244:   lda     #$80
         sta     MDGT
         tya
         ora     #'0'
-        jsr     FNCHR
-D245:   inx
+        bne     D246
+D245:   lda     #' '
+D246:   jsr     FNCHR
+        inx
         cpx     #8
         bne     D241
         rts
@@ -462,7 +492,6 @@ P10C:   DB      (10000000)>>16,(1000000)>>16,(100000)>>16,0,0,0,0,0
 ; ---------------------------------------------------------------------------
 APPVBL: jsr     SNDRUN
         jsr     SCOMPOSE
-        jsr     TICKER
         jsr     INSCAN
         jsr     RSTCHK
         lda     HPHASE
@@ -502,48 +531,25 @@ AP9:    rts
 STICK:  rts
 
 PLOFS:  DB      0,PLSIZE,2*PLSIZE,3*PLSIZE
-SEATROW: DB     1,5,9,13
-; The placings 1-4 for the text kernel: 3 x 4, PF1 bits 3-1 (pixels 8-10).
-DFONT:  DB      $0C,$04,$04,$0E ; 1
-        DB      $0C,$02,$04,$0E ; 2
-        DB      $0E,$06,$02,$0E ; 3
-        DB      $0A,$0E,$02,$02 ; 4
+SEATROW: DB     RSEAT,RSEAT+1,RSEAT+2,RSEAT+3
+SEATCOL: DB     CPLAY0,CPLAY1,CPLAY2,CPLAY3
 MULEV:  DB      25+35,50+35,75+35,100+35
+RANKS:  DB      "1ST2ND3RD4TH"
 
-SSUMM:  DB      "SUMMARY #",0
+SSUMM:  DB      " SUMMARY #",0
 SOVER:  DB      " GAME OVER",0
-SMONEY: DB      "MONEY ",0
-SLANDS: DB      "LAND  ",0
-STOTAL: DB      "TOTAL ",0
-SCOLS:  DB      "COLONY ",0
-SWAITD: DB      "  WAITING",0
+SHEAD:  DB      "    NAME     MONEY  LAND GOODS TOTAL",0
+SCOLS:  DB      "    COLONY",0
+SWAITD: DB      " WAITING",0
 SSPECT: DB      " SPECTATOR",0
-SPRESSS: DB     "FIRE: READY",0
-SFOUND: DB      " FOUNDER",0
-RT0:    DB      "COLONY DIED",0
-RT1:    DB      "IT FAILED",0
-RT2:    DB      "BARELY LIVED",0
-RT3:    DB      "A SUCCESS",0
-RT4:    DB      "GREAT",0
-RT5:    DB      "TREMENDOUS",0
-RT6:    DB      "PHENOMENAL!",0
-
-MBGT:   DB      CBLACK
-        DB      CPLAY0,CPLAY0,CPLAY0,CPLAY0
-        DB      CPLAY1,CPLAY1,CPLAY1,CPLAY1
-        DB      CPLAY2,CPLAY2,CPLAY2,CPLAY2
-        DB      CPLAY3,CPLAY3,CPLAY3,CPLAY3
-        DB      CBLACK,CBLACK,CBLACK,CBLACK,CBLACK
+SPRESSS: DB     " FIRE: READY",0
+SFOUND: DB      " FIRST FOUNDER: ",0
+SLEAVE: DB      " RESET: LEAVE",0
 
         INCLUDE "mlib.inc"
         INCLUDE "sound.inc"
         INCLUDE "scrloop.inc"
-        INCLUDE "ticker.inc"
-        INCLUDE "disptext.inc"
-
-; ---------------- data: tables, not code (tools/dataranges.py) ----------
-DSTART:
-RATELO: DB      (RT0)&$FF,(RT1)&$FF,(RT2)&$FF,(RT3)&$FF,(RT4)&$FF,(RT5)&$FF,(RT6)&$FF
-RATEHI: DB      (RT0)>>8,(RT1)>>8,(RT2)>>8,(RT3)>>8,(RT4)>>8,(RT5)>>8,(RT6)>>8
+        INCLUDE "disp36.inc"
+        INCLUDE "k36back.inc"
 
         END

@@ -373,7 +373,16 @@ NAR5C:  cmp     HSCRB
         beq     NAR6
         sta     HSCRB
         sta     MSCR
-        lda     #ENENTER
+; A picture screen (the map, your turn, the town, an auction) draws from the
+; planes: the cartridge stops rendering for the text screens' 36-column
+; kernel first. (A text screen turns it back on as it is entered.)
+        cmp     #BKMAP
+        bcc     NAR5D
+        cmp     #BKAUC+1
+        bcs     NAR5D
+        lda     #0
+        jsr     K36SET
+NAR5D:  lda     #ENENTER
         sta     MENT
         lda     MSCR            ; MGOTO takes the bank in A
         jmp     MGOTO
@@ -427,6 +436,7 @@ PHPOLL: DB      30,4,4,6,20,6,4,30,60
 PLOFS:  DB      0,PLSIZE,2*PLSIZE,3*PLSIZE
 
         INCLUDE "url.inc"
+        INCLUDE "k36set.inc"
 
 ; ---------------- data: tables, not code (tools/dataranges.py) ----------
 DSTART:

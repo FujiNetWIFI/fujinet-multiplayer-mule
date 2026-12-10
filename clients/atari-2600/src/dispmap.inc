@@ -27,7 +27,7 @@
 ;    6  text row MBOTROW
 ;    6  pad (timed)
 
-; ---------------- kernel timing constants (disptext.inc's) ----------------
+; ------ kernel timing constants (the retired disptext.inc's 48-pixel text) ------
 RNOP    EQU     16
 R3      EQU     1
 HM0     EQU     15
@@ -131,7 +131,7 @@ DFRAME: bit     TIMINT
 DFR1:   jsr     APPVBL
 
 DFRAME2:
-; The players for the text, in the vblank: disptext.inc's positioning.
+; The players for the text, in the vblank: the 48-pixel text's positioning.
         jsr     TXTPOS
 ; The skipdraw counters: the draw window is [TOP, TOP+H). P0HV holds the
 ; height and the kernel compares with height - 1: DCP's carry is A >= M.
@@ -308,7 +308,7 @@ DFPAD:  bit     TIMINT
 
 ; ---------------------------------------------------------------------------
 ; TXTPOS -- two lines: the players where the 48-pixel text wants them
-; (disptext.inc's DINIT), three close copies, VDEL; the playfield and the
+; three close copies, VDEL; the playfield and the
 ; background off.
 TXTPOS: sta     WSYNC
         lda     #0
