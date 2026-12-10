@@ -10,9 +10,16 @@
         IFNDEF  MHASTXT
 MHASTXT EQU     1
         ENDIF
+; TCOLS -- a row's width: FNTCOL on the planes, K36COL in the text banks,
+; which draw on the 36-column kernel (disp36.inc) and say so first.
+        IFNDEF  TCOLS
+TCOLS   EQU     FNTCOL
+        ENDIF
         IF      MHASTXT
+        IF      TCOLS=FNTCOL
 ; FNCLS -- blank every text row. The planes survive a bank switch, so a
-; screen that does not paint a row inherits the last screen's.
+; screen that does not paint a row inherits the last screen's. (A text bank
+; starts the 36-column kernel blank instead: K36NEW.)
 FNCLS:  ldx     #0
 FNCLS1: txa
         jsr     FNROWA
@@ -21,6 +28,7 @@ FNCLS1: txa
         cpx     #FNTROW
         bcc     FNCLS1
         rts
+        ENDIF
 
 ; FNSETP -- point FNPTRL/H at X (lo) / Y (hi).
 FNSETP: stx     FNPTRL
@@ -28,13 +36,13 @@ FNSETP: stx     FNPTRL
         rts
 
 ; FNSTRA -- append the NUL-terminated string at FNPTRL/H to the row being
-; composed (12 at most). Clobbers Y.
+; composed (a row's width at most). Clobbers Y.
 FNSTRA: ldy     #0
 FNSA1:  lda     (FNPTRL),y
         beq     FNSA2
         sta     FNRSEL+FH_TCHR
         iny
-        cpy     #FNTCOL
+        cpy     #TCOLS
         bne     FNSA1
 FNSA2:  rts
 
@@ -45,11 +53,22 @@ FNSTRXY: jsr    FNSETP
 ; FNENDW -- render the composed row and wait (bounded) for FNBTXG to say it
 ; landed: on hardware the render is on the cart's other core.
 ; Preserves X.
+        IF      TCOLS=FNTCOL
 FNENDW: txa
         pha
         ldx     FNBTXG
         lda     #0
         sta     FNRSEL+FH_TEND
+        ELSE
+FNENDW: lda     #0
+; FNENDC -- the same, in ink A: the 36-column kernel's colour for the row (0
+; keeps the row's own).
+FNENDC: tay
+        txa
+        pha
+        ldx     FNBTXG
+        sty     FNRSEL+FH_TEND
+        ENDIF
         ldy     #128
 FNEW1:  cpx     FNBTXG
         bne     FNEW2

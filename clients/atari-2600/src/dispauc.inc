@@ -213,7 +213,7 @@ DFPAD:  bit     TIMINT
         sta     TIM64T
         rts
 
-; TXTPOS -- the players where the 48-pixel text wants them (disptext's).
+; TXTPOS -- the players where the 48-pixel text wants them.
 TXTPOS: sta     WSYNC
         lda     #0
         sta     GRP0

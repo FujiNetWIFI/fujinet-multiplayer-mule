@@ -6,7 +6,9 @@
 ; never hold it -- with eleven spaces first when it is longer than a row, so
 ; it scrolls in from the right; the screen's vblank scrolls it (ticker.inc)
 ; by blitting twelve characters of the buffer at a time. A short one just
-; stands. Back to the screen with ENPOST.
+; stands. A text screen on the 36-column kernel (SROWS bit 7: the summary)
+; gives it four rows of 36 instead, which hold any of them, and nothing
+; scrolls. Back to the screen with ENPOST.
 ;
 ; The including bank supplies STRTAB (the message's pointer, from its
 ; number in X) and STRPRE (what goes before it: "*** " for an event).
@@ -26,7 +28,10 @@ SE1:    lda     (FNPTRL),y
         beq     SE2
         iny
         bne     SE1
-SE2:    cpy     #FNTCOL-3
+SE2:    ldx     MSCR
+        lda     SROWS,x
+        bmi     SE4             ; four rows of 36: no run-in
+        cpy     #FNTCOL-3
         bcc     SE4             ; short: no run-in
         ldx     #FNTCOL-1
         lda     #' '
@@ -58,6 +63,9 @@ SE9:
         lda     #0
         sta     MSGPOS
         sta     MSGCNT
+        ldx     MSCR
+        lda     SROWS,x
+        bmi     SEK
         lda     FNPLNL
         cmp     #FNTCOL+1
         bcc     SE10
@@ -71,7 +79,24 @@ SE10:   ldx     MSCR
         jsr     FNBARG
         lda     #FB_PATH
         jsr     FNBLIT
-        lda     #ENPOST
+        jmp     SEBACK
+; four rows of 36, from the row SROWS names
+SEK:    and     #$7F
+        sta     SY              ; the row
+        lda     #0
+SEK1:   sta     SNUMS           ; the buffer's offset
+        ldx     SY
+        ldy     #K36COL
+        jsr     FNBARG
+        lda     #FB_PATH
+        jsr     FNBLIT
+        inc     SY
+        lda     SNUMS
+        clc
+        adc     #K36COL
+        cmp     #K36COL*4
+        bcc     SEK1
+SEBACK: lda     #ENPOST
         sta     MENT
         lda     MSCR
         jmp     MGOTO
@@ -133,5 +158,6 @@ SNM1:   lda     FNRPLY+SPLAYER+PLNAME,x
 SNM9:   rts
 
 SPLOFS: DB      0,PLSIZE,2*PLSIZE,3*PLSIZE
-; the message row, by the screen's bank (mdefs.inc BK*)
-SROWS:  DB      1,1,1,20,1,1,1,19,1,15,1,1,1,1,1,1
+; the message row, by the screen's bank (mdefs.inc BK*); bit 7: the first of
+; four rows of 36 (the 36-column kernel's)
+SROWS:  DB      1,1,1,9|$80,1,1,1,19,1,1,1,1,1,1,1,1

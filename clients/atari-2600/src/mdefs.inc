@@ -39,7 +39,7 @@ ENFAIL  EQU     5               ; back from a net step: the request failed
 ; shared tail code is the same code.
 FNSEQ   EQU     $80             ; the sequence we are waiting for
 PAD3    EQU     $81             ; the kernels' 3-cycle pad target
-SAVSP   EQU     $82             ; the stack pointer, parked across a text row
+SAVSP   EQU     $82             ; the stack pointer, parked across a picture
 FNCNT   EQU     $83             ; timeout quanta remaining
 MIDX    EQU     $84             ; a loop's index
 MTMP    EQU     $85             ; scratch; any routine may clobber it
@@ -62,9 +62,9 @@ INRPT   EQU     $93             ; auto-repeat countdown
 SNDPTR  EQU     $94             ; the sound: which cue step, 0 = silent
 SNDCNT  EQU     $95             ;   frames left on it
 MSCR    EQU     $96             ; the screen bank a net step returns to
-MROW    EQU     $97             ; text kernel: the row being drawn
-MLINE   EQU     $98             ; text kernel: ink lines left in the row
-MBAR    EQU     $99             ; text kernel: the highlighted row, or $FF
+K36PAR  EQU     $97             ; disp36.inc: this frame's parity, 0 or 4
+MLINE   EQU     $98             ; picture kernels' text rows: ink lines left
+; $99 spare.
 
 ; The request machine (bank 2).
 NSTATE  EQU     $9A             ; NS*
@@ -246,16 +246,13 @@ CRED    EQU     $34
 CBLUE   EQU     $84
 CGOLD   EQU     $1A
 CGREEN  EQU     $C4
+CHINT   EQU     $08             ; the text screens' headings and keys
 ; The players, in the Atari's colours (tools/extract's manifest).
 CPLAY0  EQU     $84
 CPLAY1  EQU     $54
 CPLAY2  EQU     $C4
 CPLAY3  EQU     $34
 
-; The text screens' side border (disptext.inc): clocks 0-31 and 128-159,
-; black. It hides where a row's background changes a line late (the seam
-; line writes COLUBK at cycle 32).
-PFEDGE  EQU     $F0
 
 ; ---------------- sound (sound.inc) ----------------
 SNDBELL EQU     1               ; the bell: input is wanted
@@ -286,7 +283,7 @@ ENPOST  EQU     9               ; back from a helper bank: carry on after STICK
 
 AKNAME  EQU     0               ; appkey 0: the shared FujiNet username
 AKROOM  EQU     17              ; appkey 17: the lobby's room URL
-MBGMSK  EQU     $E7             ; the text kernel's row colours AND this
+; $E7 spare.
 
 ; MulePlayer.flags
 PF_AI   EQU     $01
