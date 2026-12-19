@@ -1,0 +1,18 @@
+# cut: the link is cut once, 75 s in (zxsim.sh SSTREAM=9903 EXTRA="python3
+# tools/zxsim/cutproxy.py 9902 9903 75"): the client dials again, says HELLO
+# and plays on in its seat (ns_cnt[3] counts the links lost)
+model 48k
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+rate 50
+peek _ns_cnt 4
+peek _phase 1
+rate 60
+peek _ns_cnt 4
+peek _phase 1
+peek _rnd 1
+rate 60
+peek _ns_cnt 4
+peek _phase 1
+peek _rnd 1
+snap end

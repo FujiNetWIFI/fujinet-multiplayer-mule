@@ -24,12 +24,18 @@ extern const ShapeDef tms_shapes[];
 extern const uint8_t tms_pics[4][8];        /* 8 x 8 clocks, shown 2 lines a row */
 extern const uint16_t wide12[256];          /* 8 clocks -> 12 pixels, bit 11 left */
 /* The town: cells 6..24 of cell rows 2..19, each cell row its 152 pattern
- * bytes then its 152 colour bytes (VRAM order), packed (see gfx_town). */
+ * bytes then its 152 colour bytes (VRAM order), packed (see gfx_town). On
+ * the ZX Spectrum a cell has one attribute: 19 colour bytes a row. */
 extern const uint8_t town_rle[];
 #define TOWN_CX    6
 #define TOWN_CW    19
 #define TOWN_CY    2
 #define TOWN_CH    18
+#ifdef __SPECTRUM__
+#define TOWN_COLB  TOWN_CW
+#else
+#define TOWN_COLB  (TOWN_CW * 8)
+#endif
 
 /* plot_parts indexes */
 #define PP_BORDER 0
@@ -39,9 +45,9 @@ extern const uint8_t town_rle[];
 #define PP_RIVER  11
 
 /* Where the tables are out of reach (the MSX and the SMS keep them in a ROM
- * bank that shares the overlay window), the drawing brings them in around
- * its work. */
-#if defined(__MSX__) || defined(__SMS__)
+ * bank that shares the overlay window, the ZX Spectrum in the FujiNet
+ * card's RAM), the drawing brings them in around its work. */
+#if defined(__MSX__) || defined(__SMS__) || defined(__SPECTRUM__)
 void bank_art(uint8_t on);
 #define ART_BEGIN() bank_art(1)
 #define ART_END()   bank_art(0)

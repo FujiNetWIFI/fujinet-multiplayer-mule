@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build the TMS9918A clients' graphics (gen/tms9918/gfx.c): the Coleco Adam
-and the MSX share it.
+and the MSX share it (and the SMS). With --zx, the ZX Spectrum's
+(gen/zxspectrum/gfx.c): the same, but the town in its colours, one pair a
+cell (see zx_town_cells).
 
-usage: mkgfx_tms.py [--atr "M.U.L.E. (1983)(Electronic Arts)(US).atr"] [--preview dir] out.c
+usage: mkgfx_tms.py [--atr "M.U.L.E. (1983)(Electronic Arts)(US).atr"] [--preview dir] [--zx] out.c
 
 The art comes from the original Atari disk, as for the other ports (the
 extraction is tools/mkgfx_hgr.py's and the Intellivision client's). Without
@@ -135,6 +137,89 @@ def town_cells(rows):
     return stream, shown, clash
 
 
+# ---- the ZX Spectrum -------------------------------------------------------
+# Its colours as src/zxspectrum/vram_zx.h numbers them: the colour (1 blue,
+# 2 red, 3 magenta, 4 green, 5 cyan, 6 yellow, 7 white) + 8 if BRIGHT, black 0.
+ZX_RGB = [(0, 0, 0), (0, 0, 0xCD), (0xCD, 0, 0), (0xCD, 0, 0xCD), (0, 0xCD, 0), (0, 0xCD, 0xCD),
+          (0xCD, 0xCD, 0), (0xCD, 0xCD, 0xCD), (0, 0, 0), (0, 0, 0xFF), (0xFF, 0, 0), (0xFF, 0, 0xFF),
+          (0, 0xFF, 0), (0, 0xFF, 0xFF), (0xFF, 0xFF, 0), (0xFF, 0xFF, 0xFF)]
+# The TMS colours the town is made in -> the ZX's (grey: white without BRIGHT).
+TMS_TO_ZX = {0: 0, 1: 0, 2: 4, 3: 12, 4: 1, 5: 9, 6: 2, 7: 13, 8: 10, 9: 10, 10: 6, 11: 14,
+             12: 4, 13: 11, 14: 7, 15: 15}
+ZX_BLACK, ZX_PLAINS = 0, 7
+
+
+def zx_attr(ink, paper):
+    """vram_zx.h's zattr: the paper says BRIGHT, unless it is black."""
+    bright = (paper & 8) if paper & 7 else (ink & 8)
+    return (ink & 7) | ((paper & 7) << 3) | (0x40 if bright else 0)
+
+
+def zx_shown(code, attr):
+    """The colour a code shows as in a cell of this attribute (BRIGHT is the cell's)."""
+    return (code & 7) | (8 if attr & 0x40 and code & 7 else 0)
+
+
+def zx_town_cells(rows):
+    """One pair of colours a cell (8 x 8): the commonest is the paper, the
+    commonest of another colour the ink, the rest go to the nearer of the
+    two. Each cell row: its 152 pattern bytes (cell by cell, 8 lines each),
+    then its 19 attributes; and the pixels as they will show."""
+    zrows = [[TMS_TO_ZX[tms] for tms in row] for row in rows]
+    shown = [list(row) for row in zrows]
+    stream = []
+    clash = 0
+    for cell_y in range(18):
+        pat, att = [], []
+        for cell_x in range(19):
+            count = {}
+            for line in range(8):
+                for code in zrows[cell_y * 8 + line][cell_x * 8:cell_x * 8 + 8]:
+                    count[code] = count.get(code, 0) + 1
+            order = sorted(count, key=lambda code: (-count[code], code))
+            paper = order[0]
+            others = [code for code in order[1:] if code & 7 != paper & 7]
+            ink = others[0] if others else (ZX_BLACK if paper & 7 >= 4 else 15)
+            attr = zx_attr(ink, paper)
+            for line in range(8):
+                pix_y = cell_y * 8 + line
+                bits = 0
+                for bit, code in enumerate(zrows[pix_y][cell_x * 8:cell_x * 8 + 8]):
+                    if code & 7 == ink & 7:
+                        side = 1
+                    elif code & 7 == paper & 7:
+                        side = 0
+                    else:
+                        clash += 1
+                        rgb = ZX_RGB[code]
+                        side = min((1, 0), key=lambda is_ink: sum(
+                            (want - got) ** 2
+                            for want, got in zip(ZX_RGB[ink if is_ink else paper], rgb)))
+                    shown[pix_y][cell_x * 8 + bit] = zx_shown(ink if side else paper, attr)
+                    bits |= side << (7 - bit)
+                pat.append(bits)
+            att.append(attr)
+        stream += pat + att
+    return stream, shown, clash
+
+
+def zx_preview(path, town_shown, font):
+    try:
+        from PIL import Image
+    except ImportError:
+        return
+    img = Image.new("RGB", (256, 192), ZX_RGB[ZX_BLACK])
+    for pix_y, row in enumerate(town_shown):
+        for pix_x, code in enumerate(row):
+            img.putpixel((48 + pix_x, 16 + pix_y), ZX_RGB[code])
+    for idx, glyph in enumerate(font):
+        for line, bits in enumerate(glyph):
+            for bit in range(8):
+                if bits & (0x80 >> bit):
+                    img.putpixel(((idx % 32) * 8 + bit, 168 + (idx // 32) * 9 + line), ZX_RGB[15])
+    img.resize((256 * 3, 192 * 3), Image.NEAREST).save(path)
+
+
 def c_bytes(vals, per=16, indent="    "):
     return dos.c_bytes(vals, per, indent)
 
@@ -180,6 +265,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--atr")
     ap.add_argument("--preview")
+    ap.add_argument("--zx", action="store_true")
     ap.add_argument("out")
     a = ap.parse_args()
     atari = hgr.Atari(a.atr) if a.atr else None
@@ -238,9 +324,10 @@ def main():
     src.append("};")
 
     rows = town_pixels(atari)
-    stream, shown, clash = town_cells(rows)
+    stream, shown, clash = (zx_town_cells if a.zx else town_cells)(rows)
     packed = dos.rle(stream)
-    src.append("/* the town: 18 cell rows, each 152 pattern then 152 colour bytes, packed:")
+    src.append("/* the town: 18 cell rows, each 152 pattern then %d colour bytes, packed:"
+               % (19 if a.zx else 152))
     src.append(" * n < 128: n + 1 bytes follow; n >= 128: the next byte n - 125 times. */")
     src.append("const uint8_t town_rle[%d] = {" % len(packed))
     src.append(c_bytes(packed))
@@ -249,7 +336,10 @@ def main():
 
     if a.preview:
         os.makedirs(a.preview, exist_ok=True)
-        preview(os.path.join(a.preview, "town.png"), shown, font, parts, shs)
+        if a.zx:
+            zx_preview(os.path.join(a.preview, "town.png"), shown, font)
+        else:
+            preview(os.path.join(a.preview, "town.png"), shown, font, parts, shs)
     print("%s: %s; town %d bytes packed, %d pixels recoloured" %
           (a.out, "Atari graphics" if atari else "STAND-IN art", len(packed), clash))
 

@@ -1,0 +1,10 @@
+# drop: the client's first frame (HELLO) is lost (zxsim.sh SSTREAM=9903
+# EXTRA="python3 tools/zxsim/dropproxy.py 9902 9903"): it asks again and gets in
+model 48k
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+rate 60
+peek _ns_cnt 4
+peek _phase 1
+peek _rnd 1
+snap end

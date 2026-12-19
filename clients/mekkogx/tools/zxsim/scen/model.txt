@@ -1,0 +1,18 @@
+# model: a short live game on another model (sed MODEL): CONFIG boots the
+# AUTOPLAY tape, it joins the private server's dev1 and plays three minutes
+model MODEL
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+rate 60
+peek _phase 1
+peek _rnd 1
+peek _zx_ay 1
+rate 60
+peek _phase 1
+peek _rnd 1
+rate 60
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap end

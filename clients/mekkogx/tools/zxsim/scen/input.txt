@@ -1,0 +1,31 @@
+# input: the real keyboard and the Kempston joystick walk the town (a step,
+# 4 clocks, every 6 jiffies: half a second is 5 steps)
+model 48k
+open
+test 3 0
+wait 150
+peek _dv_state 1
+poke _inp_hook 0
+peek _w_x 1
+zxkey O 0.5
+peek _w_x 1
+zxkey P 0.5
+peek _w_x 1
+zxkey CAPS+5 0.5
+peek _w_x 1
+zxkey CAPS+8 0.5
+peek _w_x 1
+zxkey 5 0.5
+peek _w_x 1
+zxkey 8 0.5
+peek _w_x 1
+zxkey JLEFT 0.5
+peek _w_x 1
+zxkey JRIGHT 0.5
+peek _w_x 1
+peek _w_y 1
+zxkey Q 0.3
+peek _w_y 1
+zxkey A 0.3
+peek _w_y 1
+snap input

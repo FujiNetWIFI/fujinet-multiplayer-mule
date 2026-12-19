@@ -1,0 +1,10 @@
+# smoke: the tape opens, the title shows, test mode's development screen
+model 48k
+open
+snap title
+test 0
+wait 120
+snap dev0
+wait 120
+snap dev1
+text

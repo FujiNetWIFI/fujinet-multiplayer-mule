@@ -1,0 +1,30 @@
+# sound: every effect (sound.h SND_*), 1.5 s apart, recorded
+model MODEL
+open
+wait 120
+record sound
+poke _snd_test 1
+wait 90
+poke _snd_test 2
+wait 90
+poke _snd_test 3
+wait 90
+poke _snd_test 4
+wait 90
+poke _snd_test 5
+wait 90
+poke _snd_test 6
+wait 90
+poke _snd_test 7
+wait 90
+poke _snd_test 8
+wait 90
+poke _snd_test 9
+wait 90
+poke _snd_test 10
+wait 90
+poke _snd_test 11
+wait 90
+poke _snd_test 12
+wait 90
+stoprec

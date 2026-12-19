@@ -43,7 +43,7 @@
                                  * ever let the next one go */
 
 uint8_t ns_on;                  /* the link is up */
-#if defined(__SMS__) || defined(MULE_AUTOPLAY)
+#if defined(__SMS__) || defined(__SPECTRUM__) || defined(MULE_AUTOPLAY)
 /* (for the harness) states taken, bad frames, RESYNCs sent, links lost */
 uint8_t ns_cnt[4];
 #define NS_COUNT(i) (++ns_cnt[i])

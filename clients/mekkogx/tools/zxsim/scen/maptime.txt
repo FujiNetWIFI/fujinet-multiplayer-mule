@@ -1,0 +1,22 @@
+# maptime: frames to draw the map leaving town, the first time (plot memo
+# empty) and the next (memo warm); the log's times say
+model 48k
+open
+test 3 0
+until _dv_state == 2 20
+until _w_x == 84 20
+poke _gfx_nplot 0
+poke _gfx_nplot+1 0
+hold l
+until _gfx_nplot >= 1 30
+hold none
+until _gfx_nplot >= 45 30
+hold r
+until _w_town == 1 30
+hold none
+wait 20
+poke _gfx_nplot 0
+hold l
+until _gfx_nplot >= 1 30
+hold none
+until _gfx_nplot >= 45 30

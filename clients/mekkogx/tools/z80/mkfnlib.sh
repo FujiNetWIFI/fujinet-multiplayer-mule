@@ -31,6 +31,12 @@
 #     code, so the URL goes with its NUL too. Its fuji_bus_call.c has a
 #     static copy of common/fuji_field.c's table, which the header declares
 #     extern (sccz80 lets it pass, zsdcc doesn't): the copy goes.
+#   - zxspectrum: SRC is fujinet-lib with the ZX Spectrum card's target
+#     (merged upstream; the Makefile archives a pinned commit, FNLIB_ZX_REV);
+#     its bus is the card's mailbox through bus/fujimail, with
+#     bus/fujiversal's appkeys and network, as its Makefile's combo has them
+#     (and its .asm). Built at -SO2 (ZOPT): zsdcc's -SO3 peephole has
+#     miscompiled Z80 code here.
 #   - no <stdio.h> (debug only).
 set -e
 src=$1
@@ -41,6 +47,7 @@ case $plat in
     msx)  target="+msx -subtype=rom";     define=BUILD_MSX ;;
     sms)  target="+sms";                  define=BUILD_SMS ;;
     h89)  target="+cpm";                  define="BUILD_H89 -D__H89__" ;;
+    zxspectrum) target="+zx";             define=BUILD_ZXSPECTRUM ;;
     *) echo "mkfnlib.sh: unknown platform $plat" >&2; exit 1 ;;
 esac
 z88dk=$(dirname "$0")/z88dk
@@ -49,6 +56,10 @@ mkdir -p "$out/src" "$out/obj" "$out/include"
 cp "$src"/common/*.c "$out/src/"
 cp "$src"/bus/$plat/* "$out/src/"
 [ "$plat" = msx ] && cp "$src"/bus/msdos/appkey.c "$out/src/"
+if [ "$plat" = zxspectrum ]; then
+    cp "$src"/bus/fujiversal/* "$src"/bus/fujimail/* "$out/src/"
+    cp "$src"/bus/zxspectrum/*.h "$out/include/"
+fi
 cp -r "$src"/include/. "$out/include/"
 ( cd "$src" && git rev-parse --short HEAD 2>/dev/null || echo unknown ) > "$out/VERSION"
 if [ "$plat" = msx ]; then
@@ -102,11 +113,13 @@ fi
 sed -i -e '/#include <stdio.h>/d' "$out"/src/*.c
 cmds=
 objs=
-for c in "$out"/src/*.c "$out"/src/*.s; do
+asm=
+[ "$plat" = zxspectrum ] && asm="$out/src/*.asm"
+for c in "$out"/src/*.c "$out"/src/*.s $asm; do
     [ -e "$c" ] || continue
     o="$out/obj/$(basename "$c").o"
     objs="$objs $o"
-    cmds="$cmds zcc $target -compiler=sdcc -SO3 -D$define -I$out/include -I$out/src -c -o $o $c || exit 1;"
+    cmds="$cmds zcc $target -compiler=sdcc ${ZOPT:--SO3} -D$define -I$out/include -I$out/src -c -o $o $c || exit 1;"
 done
 cmds="$cmds z80asm -x$out/fujinet-$plat.lib $objs"
 "$z88dk" sh -c "$cmds"

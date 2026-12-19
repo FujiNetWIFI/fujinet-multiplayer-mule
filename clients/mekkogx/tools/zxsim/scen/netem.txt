@@ -1,0 +1,30 @@
+# netem: the AUTOPLAY tape against the private server over an internet
+# (zxsim.sh NETEM="delay 30ms 5ms")
+model 48k
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+rate 60
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+rate 60
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+rate 60
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+rate 60
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+rate 60
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4

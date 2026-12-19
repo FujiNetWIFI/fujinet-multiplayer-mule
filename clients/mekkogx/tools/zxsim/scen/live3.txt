@@ -1,0 +1,50 @@
+# live3: the release tape against the private server (zxsim.sh SERVER=1),
+# the real keys only: a claim in the land grant, our development turn
+# (SPACE starts it, ENTER ends it), then the first goods
+# auction (the land auction is by chance): declare a buyer (A), sit out
+# (0), declare a seller (Q), and move the stick down (A held) in the trading
+model 48k
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+waittext "SPECIES" 60
+zxkey SPACE 0.2
+until _phase == 7 120
+until _su_drawn == 1 30
+zxkey SPACE 0.2
+until _phase == 1 120
+wait 60
+until _gr_depart == 0 60
+wait 120
+zxkey SPACE 0.2
+until _gr_claimed == 1 10
+peek _my_seat 1
+until _phase == 3 120
+until _dv_mine == 1 300
+until _dv_state == 1 30
+wait 30
+zxkey SPACE 0.2
+until _dv_state == 2 20
+zxkey D 1
+snap walk
+zxkey ENTER 0.2
+until _dv_state == 3 20
+until _phase == 5 400
+until _au_stage == 1 60
+wait 30
+zxkey A 0.3
+wait 20
+peek _au_role 4
+snap buyer
+zxkey 0 0.2
+wait 20
+peek _au_role 4
+zxkey Q 0.3
+wait 20
+peek _au_role 4
+snap seller
+until _au_stage == 3 60
+peek _au_pos 8
+zxkey A 2
+peek _au_pos 8
+snap trading
+rate 20

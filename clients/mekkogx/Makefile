@@ -15,6 +15,7 @@
 #   make h89-cpm                       r2r/h89-cpm/mule.h8d (Heathkit H89, CP/M: MULE.COM on an H17 disk)
 #   make h89-boot                      r2r/h89-cpm/mule-boot.h8d (the same on a bootable 64K CP/M disk)
 #   make h89-hdos                      r2r/h89-hdos/mule.h8d (Heathkit H89, HDOS 2.0: MULE.ABS on an H17 disk)
+#   make zxspectrum                    r2r/zxspectrum/mule.tap (ZX Spectrum 48K-+3, the FujiNet card)
 #   make ATR="path/to/M.U.L.E. (1983)(Electronic Arts)(US).atr"
 #                                      graphics from the original disk (never committed)
 #   make ENDPOINT=http://host:8080     server used when the lobby gave none (remembered)
@@ -698,6 +699,28 @@ gen-sms: gen/config.h gen/tms9918/gfx.c build/fnlib-sms/fujinet-sms.lib
 gen-atari7800: gen/config.h gen/atari7800/gfx.c build/fnlib-a78/fujinet-a78.lib
 gen-atari5200: gen/config.h gen/atari5200/gfx.c build/fnlib-a52/fujinet-a52.lib
 gen-h89-cpm gen-h89-hdos: gen/config.h build/fnlib-h89/fujinet-h89.lib
+
+# ---- ZX Spectrum: the FujiNet card ----------------------------------------
+# A tape (r2r/zxspectrum/mule.tap) made by tools/zx/build.mk (z88dk, in the
+# defoogi container unless installed): the Adam's screen code on the ULA
+# (src/zxspectrum/vram_zx.h), the phases, the art and the strings in the
+# card's RAM. fujinet-lib is upstream's zxspectrum target at FNLIB_ZX_REV
+# (archived from FNLIB_ZX_REPO), built with zsdcc -SO2 (tools/z80/mkfnlib.sh).
+FNLIB_ZX_REPO ?= $(HOME)/Workspace/fujinet-lib
+FNLIB_ZX_REV ?= 9da0f05
+.PHONY: zxspectrum
+zxspectrum: gen/config.h gen/zxspectrum/gfx.c build/fnlib-zx/fujinet-zxspectrum.lib
+	tools/z80/z88dk $(MAKE) -f tools/zx/build.mk $(if $(AUTOPLAY),AUTOPLAY=$(AUTOPLAY)) $(if $(XFLAGS),XFLAGS="$(XFLAGS)")
+build/fnlib-zx/fujinet-zxspectrum.lib: tools/z80/mkfnlib.sh
+	rm -rf build/fnlib-zx-src && mkdir -p build/fnlib-zx-src
+	git -C $(FNLIB_ZX_REPO) archive $(FNLIB_ZX_REV) | tar -x -C build/fnlib-zx-src
+	ZOPT=-SO2 tools/z80/mkfnlib.sh build/fnlib-zx-src build/fnlib-zx zxspectrum
+	echo $(FNLIB_ZX_REV) > build/fnlib-zx/VERSION
+gen/zxspectrum/gfx.c: tools/mkgfx_tms.py tools/tms/namco.bin tools/mkgfx_dos.py tools/mkgfx_pmode4.py tools/mkgfx_hgr.py $(ATR)
+	@mkdir -p gen/zxspectrum
+	@if [ -z "$(ATR)" ]; then \
+	  echo "*** WARNING: no ATR (make ATR=... or a mule.atr link): using STAND-IN art"; fi
+	$(PYTHON) tools/mkgfx_tms.py --zx $(if $(ATR),--atr "$(ATR)") --preview gen/preview/zxspectrum $@
 
 gen/config.h: FORCE
 	@mkdir -p gen
