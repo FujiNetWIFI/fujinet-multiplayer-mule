@@ -1,0 +1,20 @@
+# name: no appkeys, so the game asks the name: typed with the real keys
+# (DELETE rubs out, ENTER ends); then the table list (no server here) and
+# BREAK there: back to the card's CONFIG
+model 48k
+open
+waittext "YOUR NAME?" 30
+zxkey Z
+zxkey E
+zxkey X
+zxkey CAPS+0
+zxkey D
+snap name
+text
+zxkey ENTER
+sleep 6
+snap tables
+text
+zxkey CAPS+SPACE 0.3
+waittext "Host Slots" 30
+snap config

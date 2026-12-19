@@ -1,0 +1,15 @@
+# trading: our bidder (seat 0, a buyer) moves up with Q / the joystick, down with A
+model 48k
+open
+test 6 3
+wait 150
+poke _inp_hook 0
+peek _au_role 4
+peek _au_pos 2
+zxkey Q 1
+peek _au_pos 2
+zxkey JUP 1
+peek _au_pos 2
+zxkey A 1
+peek _au_pos 2
+snap trading

@@ -28,6 +28,36 @@
 
 #define PX(x) ((uint16_t)(x) + ((uint8_t)(x) >> 1) + 4)
 
+#ifdef __SPECTRUM__
+/* Logical colours -> ZX Spectrum codes: the colour (1 blue, 2 red,
+ * 3 magenta, 4 green, 5 cyan, 6 yellow, 7 white) + 8 if BRIGHT; black 0
+ * (src/zxspectrum/vram_zx.h). The plains' grey is white without BRIGHT. */
+#ifndef ZX_P3
+#define ZX_P3 10                /* player 3: bright red (14: bright yellow) */
+#endif
+static const uint8_t tms_of[16] = {
+    0,          /* C_BLACK */
+    15,         /* C_WHITE */
+    9,          /* C_BLUE: player 0 */
+    11,         /* C_PURPLE: player 1 */
+    12,         /* C_GREEN: player 2 */
+    ZX_P3,      /* C_ORANGE */
+    2,          /* C_RED */
+    14,         /* C_YELLOW */
+    7,          /* C_GREY */
+    13,         /* C_CYAN */
+    2,          /* C_BROWN */
+    6,          /* C_TAN */
+    13,         /* C_LTBLUE */
+    4,          /* C_DKGREEN */
+    10,         /* C_PINK */
+    ZX_P3,      /* C_P3: player 3 */
+};
+#define T_BLACK  0
+#define T_WHITE  15
+#define T_PLAINS 7              /* the map's grey */
+#define T_RIVER  1              /* blue */
+#else
 /* Logical colours -> TMS9918 colours (1 black, 2 medium green, 3 light
  * green, 5 light blue, 6 dark red, 7 cyan, 8 medium red, 9 light red,
  * 10 dark yellow, 11 light yellow, 12 dark green, 13 magenta, 14 grey,
@@ -54,6 +84,7 @@ static const uint8_t tms_of[16] = {
 #define T_WHITE  15
 #define T_PLAINS 14             /* the map's grey */
 #define T_RIVER  4              /* dark blue (player 0 is light blue) */
+#endif
 
 static uint8_t bgc = T_BLACK;   /* what "black" is: the background */
 uint8_t vdp_seen;
@@ -80,7 +111,9 @@ static const uint8_t *glyph_of(char c)
     return tms_font + ((uint8_t)(c - 32) << 3);
 }
 
-#ifdef __SMS__
+#if defined(__SPECTRUM__)
+#include "vram_zx.h"
+#elif defined(__SMS__)
 #include "vram_sms.h"
 #else
 #include "vram_tms.h"
@@ -91,6 +124,7 @@ static const uint8_t *glyph_of(char c)
 uint8_t popc[256];
 #define nbits(v) popc[(uint8_t)(v)]
 
+#ifndef VRAM_PAINT
 /* Line r of the cell: the pixels in m become colour c. */
 static void paint(uint8_t r, uint8_t m, uint8_t c)
 {
@@ -121,6 +155,7 @@ static void paint(uint8_t r, uint8_t m, uint8_t c)
         cp[r] = p & ~m;
     }
 }
+#endif
 
 /* ---- painting rectangles ------------------------------------------------ */
 /* A line picture for op(): up to 8 lines of the screen's 256 pixels. */
@@ -156,6 +191,11 @@ static void op(uint16_t px0, uint16_t px1, uint8_t y, uint8_t h)
             if (!op_pic && m == 0xFF && r0 == 0 && r1 == 8) {
                 memset(cp, 0, 8);   /* all of it: no need to look */
                 memset(cc, (uint8_t)(op_col << 4) | op_col, 8);
+#ifdef VRAM_PAINT_ROWS
+            } else if (!op_pic) {
+                cell_load();        /* (the backend's: rows of one colour at once) */
+                paint_rows(r0, r1, m, op_col);
+#endif
             } else {
                 cell_load();
                 for (r = r0; r < r1; ++r) {
@@ -500,7 +540,7 @@ void gfx_town(void)
     for (cy = 0; cy < TOWN_CH; ++cy) {
         ART_BEGIN();
         unpack(buf, sizeof(buf));
-        unpack(pl_trip, sizeof(buf));   /* (free while no plot is made) */
+        unpack(pl_trip, TOWN_COLB);     /* (free while no plot is made) */
         ART_END();
         town_row(cy, buf, pl_trip);
     }

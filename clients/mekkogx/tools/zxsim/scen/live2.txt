@@ -1,0 +1,41 @@
+# live2: the release tape, the real keys only, against the private server
+# (zxsim.sh SERVER=1): the lobby (a species with P, ready with SPACE), the
+# summary (SPACE goes on), the
+# land grant (SPACE claims), the land auction (Q bids up), then BREAK twice
+# leaves the game, and BREAK at the table list goes back to CONFIG
+model 48k
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+waittext "SPECIES" 60
+snap lobby
+zxkey P 0.2
+wait 30
+zxkey SPACE 0.2
+until _phase == 7 120
+until _su_drawn == 1 30
+snap summary
+zxkey SPACE 0.2
+until _phase == 1 120
+wait 60
+until _gr_depart == 0 60
+wait 120
+zxkey SPACE 0.2
+until _gr_claimed == 1 10
+snap grant
+until _phase == 2 120
+until _au_stage >= 2 60
+zxkey Q 3
+snap bid
+peek _au_pos 8
+wait 120
+zxkey CAPS+SPACE 0.3
+wait 30
+snap ask
+text
+zxkey CAPS+SPACE 0.3
+waittext "CHOOSE A TABLE" 60
+wait 60
+snap tables
+text
+zxkey CAPS+SPACE 0.3
+waittext "Host Slots" 30

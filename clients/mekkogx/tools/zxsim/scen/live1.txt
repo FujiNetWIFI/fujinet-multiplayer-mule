@@ -1,0 +1,13 @@
+# live1: the real path: CONFIG boots the tape from slot 1, the appkeys take
+# it to the private server's table dev1 (zxsim.sh SERVER=1); ready in the
+# lobby, the game starts (the computer takes the other seats)
+model 48k
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+waittext "WAITING" 60
+snap lobby
+text
+zxkey SPACE 0.3
+until _phase == 1 90
+snap grant
+text

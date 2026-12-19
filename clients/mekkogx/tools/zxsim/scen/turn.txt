@@ -1,0 +1,63 @@
+# turn: a whole development turn, offline (test mode answers the actions):
+# the corral (a M.U.L.E.), an outfitter, out to the map, install it, back
+# into town, the pub
+model 48k
+open
+test 3 0
+until _dv_state == 2 20
+# right to the corral's door (108..124), down through it: a M.U.L.E.
+hold r
+until _w_x == 108
+hold none
+hold d
+until _w_mule == 1 20
+hold none
+until _dv_bwait == 0 20
+snap corral
+# up to the street, right to the first outfitter's door (120), up into it
+hold u
+until _w_y <= 41
+hold r
+until _w_x == 120
+hold u
+until _dv_show == 1 20
+hold none
+snap outfit
+until _dv_bwait == 0 20
+until _dv_show == 0 20
+peek _w_mule 1
+peek _st 64
+# down to the street, left out of town (to the map)
+hold d
+until _w_y >= 37
+hold l
+until _w_town == 0 20
+hold none
+wait 60
+snap map
+# on the map: down onto a plot, the button: install it
+hold d
+wait 40
+hold none
+peek _w_x 1
+peek _w_y 1
+press
+until _w_mule == 0 20
+wait 30
+snap install
+# into the store (back to town: from its left, at x 36), right to the pub
+# (88), down into it: the turn ends
+hold r
+until _w_town == 1 30
+hold none
+wait 30
+peek _w_x 1
+until _w_y <= 41
+hold r
+until _w_x == 88
+hold d
+until _dv_bwait == 1 20
+hold none
+wait 60
+snap pub
+peek _dv_state 1

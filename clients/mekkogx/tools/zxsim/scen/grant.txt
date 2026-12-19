@@ -1,0 +1,21 @@
+# grant: the cursor walks the plots; SPACE (the real key) claims the one it
+# is on; SYMBOL SHIFT + S turns the sound off and on
+model 48k
+open
+test 1
+wait 1150
+poke _inp_hook 0
+peek _gr_want 1
+peek _gr_claimed 1
+zxkey SPACE 0.2
+wait 30
+snap grant
+peek _gr_want 1
+peek _gr_claimed 1
+peek _muted 1
+zxkey SYM+S 0.2
+wait 5
+peek _muted 1
+zxkey SYM+S 0.2
+wait 5
+peek _muted 1

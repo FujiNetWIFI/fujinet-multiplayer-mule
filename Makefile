@@ -26,7 +26,7 @@ ENDPOINT    ?= http://fujinet.online:9900/
 DEPLOY_HOST ?= thomc@irata.online
 DEPLOY_DIR  ?= apps.irata.online/mule
 DIST        = dist
-MEKKOGX_PLATFORMS = apple2 coco msdos adam msxrom atari lynx nes sms atari7800 atari5200 h89-cpm h89-hdos
+MEKKOGX_PLATFORMS = apple2 coco msdos adam msxrom atari lynx nes sms atari7800 atari5200 h89-cpm h89-hdos zxspectrum
 
 clients:
 	$(MAKE) -C clients/mekkogx ENDPOINT=$(ENDPOINT) $(MEKKOGX_PLATFORMS)
@@ -55,6 +55,7 @@ dist: clients
 	cp clients/mekkogx/r2r/atari5200/mule.a52 $(DIST)/atari5200/
 	cp clients/mekkogx/r2r/h89-cpm/mule.h8d clients/mekkogx/r2r/h89-cpm/mule.com clients/mekkogx/r2r/h89-cpm/mule.ovl $(DIST)/h89-cpm/
 	cp clients/mekkogx/r2r/h89-hdos/mule.h8d clients/mekkogx/r2r/h89-hdos/mule.abs $(DIST)/h89-hdos/
+	cp clients/mekkogx/r2r/zxspectrum/mule.tap $(DIST)/zxspectrum/
 	$(MAKE) -C clients/mekkogx h89-boot
 	cp clients/mekkogx/r2r/h89-cpm/mule-boot.h8d $(DIST)/h89-cpm/
 	cp clients/intv/mule.rom clients/intv/mule.bin clients/intv/mule.cfg $(DIST)/intv/

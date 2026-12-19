@@ -5,7 +5,7 @@ A C client for the M.U.L.E. Tournament server in this repository, built with the
 - it sends the player's moves;
 - it plays every animation itself at the original's speed.
 
-There are twelve platforms:
+There are thirteen platforms:
 - the **Apple II**: a 128K enhanced //e, //c or IIgs, in HGR colour, with speaker sound;
 - the **TRS-80 Color Computer 1 or 2** with 64K, in PMODE 4 artifact colour, with 1-bit sound;
 - the **IBM PC** with 128K and CGA (4 colours, PC speaker), or the **PCjr** (16 colours, its SN76496), under MS-DOS with FUJINET.SYS;
@@ -17,9 +17,10 @@ There are twelve platforms:
 - the **Sega Master System**, as an image the FujiNet SMS cartridge runs, with the Adam's pictures in Mode 4 and its effects on the SMS's own SN76489;
 - the **Atari 7800**, as a SuperGame image the FujiNet 7800 cartridge runs, with the Atari 800's graphics (the original's) drawn by MARIA and the Atari's effects on the cartridge's POKEY;
 - the **Atari 5200**, as a Super Cart image the FujiNet 5200 cartridge runs: the Atari 800 version itself, on the same ANTIC, GTIA and POKEY;
-- the **Heathkit H89** under CP/M or HDOS, with the H89-ESP32 FujiNet card, drawn on its H19 terminal in the terminal's own characters (and its one beep).
+- the **Heathkit H89** under CP/M or HDOS, with the H89-ESP32 FujiNet card, drawn on its H19 terminal in the terminal's own characters (and its one beep);
+- the **ZX Spectrum** (48K, 128K, +2, +2A, +3) with the FujiNet card, as a tape: the Adam's pictures on the Spectrum's own screen, its effects on the AY (on a 48K, the beeper).
 
-The Adam, the MSX and the SMS share their graphics code (`src/tms9918`): the first two have a TMS9918A, and the SMS shows the same cells in its own mode.
+The Adam, the MSX, the SMS and the ZX Spectrum share their graphics code (`src/tms9918`): the first two have a TMS9918A, and the SMS and the Spectrum show the same cells in their own modes.
 
 The code is split so other MekkoGX targets can follow:
 
@@ -39,6 +40,7 @@ The code is split so other MekkoGX targets can follow:
 | `src/atari7800/` | the Atari 7800 implementation (cc65, the display in 6502 assembly; the Atari's rows and sprites as MARIA's display lists, its sound the Atari's `snd.s`) |
 | `src/atari5200/` | the Atari 5200 implementation (cc65): `src/atari`'s screen, sprites and sound assembled for the 5200 (`src/atari/hw.inc`), and the cartridge's start, banks, transport and controller |
 | `src/h89/` | the Heathkit H89 implementation (z88dk, CP/M and HDOS, the phases as overlays; the H19 terminal's characters, sent by difference) |
+| `src/zxspectrum/` | the ZX Spectrum implementation (z88dk; the TMS9918A's cells on the Spectrum's bitmap and attributes, software sprites in Z80 assembly; the phases, the art and the strings in the FujiNet card's RAM) |
 
 A new platform is a `src/<platform>/` directory implementing those headers, plus its line in `PLATFORMS`.
 
@@ -753,6 +755,62 @@ A terminal sends keys, not keys held, and the H19 repeats only with its REPEAT k
 - **Live:** an `AUTOPLAY=1` build played 25 minutes against a private server (round 9: land grants and auctions, development, production, the goods' auctions) with no failed or dropped FujiBus call; leaving the table and quitting to CP/M were played with the keys (the BIOS's vectors come back).
 - **zsdcc's lost store:** at -SO3 zsdcc can drop the result of `v |= n` on a local kept in the frame (it bit the SMS's input and the H89's bars). `tools/z80/scan-lost-store.py` looks for it in the compiler's assembly.
 
+## The ZX Spectrum version
+
+A tape for a ZX Spectrum 48K, 128K, +2, +2A or +3 with the FujiNet card (fujinet-firmware `pico/zxspectrum`). It draws the Adam's pictures (`src/tms9918`, `gen/zxspectrum/gfx.c`) with the Namco font at 32 columns, and plays the Adam's effects on the AY of a 128K or later, or on a 48K's beeper.
+
+    make zxspectrum                            # r2r/zxspectrum/mule.tap (and mule.map)
+    make zxspectrum ENDPOINT=http://myhost:8080   # the server: its host, stream port 9902
+    make zxspectrum AUTOPLAY=1                 # r2r/zxspectrum-auto/mule.tap, which plays by itself
+
+- **What it needs:** z88dk, as for the Adam (`tools/z80/z88dk`); fujinet-lib with the zxspectrum target (upstream's `main`), which the Makefile archives at `FNLIB_ZX_REV` from `FNLIB_ZX_REPO` (`~/Workspace/fujinet-lib`) and `tools/z80/mkfnlib.sh` builds with zsdcc `-SO2` into `build/fnlib-zx`. The build itself is `tools/zx/build.mk`.
+- **Graphics:** `tools/mkgfx_tms.py --zx` makes `gen/zxspectrum/gfx.c`: the Adam's, with the town in the Spectrum's colours, one pair a cell (each 8 x 8 cell keeps its two commonest colours; the rest go to the nearer), previews in `gen/preview/zxspectrum/`.
+- **The tape** (`tools/zx/mktap.py`): a BASIC loader (`CLEAR 24575: LOAD ""CODE: RANDOMIZE USR 32768`), the program, then the five phases' overlays, the art and the strings, each in 4K blocks. The program reads those itself with the ROM's loader (through the screen, its attributes black) and copies each block into a page of the card's RAM.
+- **Booting it:** the card's CONFIG mounts it in slot 1 and boots it (the FujiNet Go Spectrum desktop does this for a tape; the master card's own firmware boots only cartridges as yet), or the desktop's File > Open loads it as a tape.
+
+**Memory** (`src/zxspectrum/mule.asm`):
+
+| Range | Use |
+|---|---|
+| 4000h-5AFFh | the screen |
+| 5B00h-721Fh | the overlay window: a phase's code, copied from the card's RAM at a phase change (`bank.c`); BASIC's area, free once the boot is done |
+| 7220h-7FFFh | the game's state and the network's buffers (BSSLO: `tools/zx/build.mk` says whose) |
+| 8000h- | the program, then its other variables |
+| up to FDFCh | the stack |
+| FDFDh, FE00h-FF00h | the frame interrupt's jump and IM 2 table |
+
+The overlay window and the state are in the RAM the ULA contends while it draws the screen: the phases' logic is a few per cent of the time; the drawing's code and tables are above 8000h. In the card's RAM, from page D0h: two pages for each overlay, the art (D0h + 10) and the strings (+12), read where they are with their two pages in the card window's slots 1 and 2 (1000h-2FFFh) and the mailbox put back in slot 2 after; DEh keeps sprite patterns made before, DFh the plots drawn before (below). Nothing calls the ROM once the boot is done: the card's window stays in.
+
+**The screen: the TMS9918A's cells on the ULA** (`src/zxspectrum/vram_zx.h`, with `src/tms9918/gfx.c`). The Spectrum's screen is the Adam's in size, 256 x 192, but a cell has one pair of colours for all 8 lines (an attribute), not one for each line.
+- **Colours** are the Spectrum's: the colour and BRIGHT, which a cell's ink and paper share. The paper says which (the ink, on black). The players are bright blue, magenta, green and red; on the map's grey (white without BRIGHT) they are the same colours without it. White and grey are the same colour with and without BRIGHT, so they can't both be in a cell: the store is white with black windows on the grey, and white drawn on grey (the land grant's cursor, the map's titles) is black.
+- **Painting** (`paint`) works on the whole cell: a colour the cell hasn't got takes the place of the one with fewer pixels left. A cell made whole elsewhere (a plot: `plotcell.asm`, with a pair of colours for each line) is brought down to one pair (`zxdraw.asm`'s collapse): the commonest colour is the paper, the commonest other colour the ink, and a pixel of a third colour keeps its side. Measured on the Adam's screenshots, a cell's one pair keeps 99.2% of the pixels the Adam shows (pairs for each two lines, as the NIRVANA+ engine has them, 99.3%: not worth its CPU and RAM).
+- **Plots** drawn before are kept in the card's RAM (page DFh: 32 of them, by their look), so a map drawn again is a copy: half a second, a second the first time (the Adam: two thirds).
+- **Text, lines and fills** are `zxdraw.asm`'s where they are many: a row of characters, a dotted line's cells (one byte each, in the cell's ink or paper), the collapse.
+
+**Sprites** are software (`src/zxspectrum/sprman.asm`, `spr.asm`, `zxcell.asm`): a TMS9918A sprite (16 x 16, one colour) is a part, drawn into the bitmap at any pixel, what was under it kept, its colour the ink of the cells it covers (the colour clash of the Spectrum's own games). A flush redraws only the slots that moved, changed or went (all of them when one of those meets another slot), so nothing flickers that hasn't moved. Drawing on the background under a sprite never takes it off: the cell is read and written through the parts' saves (`zs_get`, `zs_put`, `zs_line`), and the screen made again from them. Patterns made before are kept in the card's RAM (page DEh). The beam can still catch a part half drawn: one frame torn, its colour first.
+
+**The clock and the sound.** The frame interrupt (IM 2, `isr.asm`) counts 60ths of a second, every fifth frame twice (a 50 Hz Spectrum), reads the keys (`keys.asm`) and times the effect (`zxsnd.asm`). The effects are the SMS's: on the AY (found by reading a register back) channel A plays each one; a 48K's beeper plays the note while the game waits for the next frame, and a short burst of it at each frame's start, so a busy screen still sounds.
+
+**The network: stream mode, never waited on.** `src/zxspectrum/nstrans.c` is the SMS's, on the card's mailbox (page 48h in slot 2, 2000h). The open, the close, the appkeys and the table list are fujinet-lib's.
+
+**Controls** (the keyboard, or a Kempston joystick: the card's DE9):
+
+| Key | Does |
+|---|---|
+| cursor keys (5 6 7 8, with or without CAPS SHIFT), Q A O P, the joystick | walk; up/down in auctions; left/right in the lobby |
+| SPACE, the joystick's fire | the button |
+| ENTER | end your development turn, end the name |
+| BREAK (CAPS SHIFT + SPACE) | leave the table (in a game it asks first: BREAK again leaves); at the table list, back to the card's CONFIG |
+| 0 | declare: sit this good out |
+| DELETE (CAPS SHIFT + 0) | rub out (the name) |
+| SYMBOL SHIFT + S | the sound off / on |
+
+**Testing** (`tools/zxsim`): on the FujiNet Go Spectrum desktop's core (FUSE, the card's own firmware, its in-process FujiNet), never MAME. `zxsim` (built by `build.sh` against the desktop's `build-tests` libraries) runs a scenario in the language of `tools/smssim`, plus `model`, `boot` (CONFIG mounts the tape in slot 1 and boots it), `open` (the desktop loads it), `zxkey` (the real keys, and the Kempston joystick: JUP, JFIRE...), `waittext`, `until SYMBOL OP VALUE`, `appkeys`, `record`/`stoprec` (the sound into a WAV), `rate` (loop passes and sprite redraws a frame) and `profile` (T-states by function, from the trace ring). `zxsim.sh` runs it in a network namespace of its own; `SERVER=1` with a private muleserver, `NETEM` an internet, `SSTREAM`/`EXTRA` a proxy (`cutproxy.py`, `dropproxy.py`). At the end it says how many frames the game's interrupt missed.
+
+    tools/zxsim/zxsim.sh tools/zxsim/scen/turn.txt out/                 # a development turn, offline
+    SERVER=1 TAP=$PWD/r2r/zxspectrum-auto/mule.tap tools/zxsim/zxsim.sh tools/zxsim/scen/soak48.txt out/
+    MODEL=128k tools/zxsim/shot.sh ../../screenshots/scenes/09-develop-map.scen out/
+
 ## Known limits
 
 - **Assay results in town only**, as in the Intellivision version: the server doesn't track where anyone stands.
@@ -769,6 +827,9 @@ A terminal sends keys, not keys held, and the H19 repeats only with its REPEAT k
 - **MS-DOS, CGA:** the fourth player is striped, and the fence around the town's corral is white.
 - **Adam: phase changes** read the phase's overlay (up to 6 blocks). That is quick from a FujiNet, and slow from a real tape.
 - **Adam: arrow keys** repeat rather than hold (the keyboard sends characters): walking is smoother with a controller.
+- **ZX Spectrum: one pair of colours a cell.** A sprite colours the cells it covers (what else is in them takes its colour while it is there), and an owned plot's outline and the mountains in it share a cell's ink.
+- **ZX Spectrum: the auctions** are the busiest screens: with four players moving, the game goes round some 17 times a second and the bidders are drawn again about 8 times a second (where they are stays right). The SMS goes round about 29 times a second there.
+- **ZX Spectrum: a tape.** The FujiNet card's firmware doesn't load tapes yet (only the FujiNet Go Spectrum desktop and the card's development build do), and the game isn't tested on real hardware.
 - **NES: untested on hardware.** No NES cartridge has been built yet. The MMC3 interrupt's line (`IRQ_EARLY`) and the drain budgets in `crt0.s` are set for MAME.
 - **NES: colour clash** by 16 x 16 block. Two colours that need different palettes in one block share the last one drawn. On the map, a plot is 3 cells wide, so every other plot shares a block column with its neighbour.
 - **NES: big redraws without a clear** (the summary's table, a scrolling message) go through the queue at about 280 bytes a frame. A message row being scrolled can show half its old position for a frame.

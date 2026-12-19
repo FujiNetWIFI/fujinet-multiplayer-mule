@@ -1,0 +1,94 @@
+# soak: an AUTOPLAY tape plays against the private server (zxsim.sh SERVER=1)
+model 48k
+appkeys ZED http://127.0.0.1:9900/?table=dev1
+boot
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s01
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s02
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s03
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s04
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s05
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s06
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s07
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s08
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s09
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s10
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s11
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s12
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s13
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s14
+rate 55
+peek _phase 1
+peek _rnd 1
+peek _ns_cnt 4
+peek _nt_cnt 4
+snap s15

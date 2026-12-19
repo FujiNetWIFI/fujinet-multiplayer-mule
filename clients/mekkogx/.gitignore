@@ -13,3 +13,5 @@
 /tools/atarisim/asim
 # tools/a78sim/probe: its build
 /tools/a78sim/probe/build/
+# tools/zxsim: the built rig
+/tools/zxsim/zxsim
