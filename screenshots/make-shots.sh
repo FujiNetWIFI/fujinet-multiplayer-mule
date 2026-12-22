@@ -85,6 +85,10 @@ run() {
     h89) shoot h89 "$MX" python3 tools/h89sim/h89sim.py r2r/h89-cpm/mule.h8d r2r/h89-cpm/mule.map ;;
     # the ZX Spectrum on the FujiNet Go Spectrum desktop's core (a 48K: MODEL=)
     zxspectrum) shoot zxspectrum "$MX" tools/zxsim/shot.sh ;;
+    # the Challenger 1P on the FujiNet Go OSI desktop's core, in the 630's
+    # colours: 24 x 24, and the Series II's 48 x 12
+    osic1p) PREFS=2 shoot osic1p "$MX" tools/osisim/scene.sh ;;
+    osic1p-48) PREFS=3 shoot osic1p-48 "$MX" tools/osisim/scene.sh ;;
     intv) shoot intv "$ROOT/clients/intv" python3 tools/intvsim.py mule.rom ;;
     astrocade) shoot astrocade "$ROOT/clients/astrocade" python3 tools/astrosim.py ;;
     channelf) shoot channelf "$ROOT/clients/channelf" python3 tools/chfsim.py ;;
@@ -98,7 +102,7 @@ run() {
 }
 
 MAME_DEFAULT=${MAME:-$HOME/Workspace/mame}
-TARGETS=${*:-apple2 coco msdos-cga msdos-pcjr adam msx atari lynx nes sms atari7800 atari5200 h89 zxspectrum intv astrocade channelf arcadia studio2 coleco}
+TARGETS=${*:-apple2 coco msdos-cga msdos-pcjr adam msx atari lynx nes sms atari7800 atari5200 h89 zxspectrum osic1p osic1p-48 intv astrocade channelf arcadia studio2 coleco}
 for t in $TARGETS; do
     run "$t" &
 done

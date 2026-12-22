@@ -1,0 +1,88 @@
+; round: the real path by hand, on the private server (osisim.sh SERVER=1
+; TABLE=list NAME=-): a name typed, the table chosen from the list, a
+; species and ready in the lobby, the opening summary, a plot claimed in the
+; grant, our development turn (started, a walk, ended with RETURN), a good
+; declared as a seller and traded, the summary, then leaving: ESC twice to
+; the table list; back to the table, watching until the server gives the
+; seat back, then leaving again; ESC at the table list quits.
+wait "YOUR NAME?" 60
+sleep 1
+type OSI
+sleep 0.5
+; (type sends \r as CTRL-M, the ROM's way: the game reads RETURN's own key)
+key RETURN 0.2
+wait "CHOOSE A TABLE" 30
+sleep 2
+shot @/01-tables.ppm
+key SPACE 0.2
+wait "STARTING IN" 30
+sleep 1
+key D 0.2
+sleep 1
+shot @/02-lobby.ppm
+key SPACE 0.2
+wait "STATUS SUMMARY" 90
+sleep 4
+shot @/03-summary0.ppm
+key SPACE 0.2
+until @_phase@ 01 120
+sleep 7
+key SPACE 0.2
+sleep 3
+shot @/04-grant.ppm
+wait "PRESS YOUR STICK BUTTON" 400
+sleep 1
+shot @/05-myturn.ppm
+key SPACE 0.2
+sleep 2
+hold D
+sleep 1.5
+release
+sleep 0.5
+shot @/06-walk.ppm
+key RETURN 0.2
+until @_phase@ 05 400
+wait "PUSH STICK" 120
+hold W
+sleep 0.8
+release
+sleep 1
+shot @/07-declare.ppm
+until @_phase@ 06 60
+sleep 3
+hold S
+sleep 2
+release
+shot @/08-trade.ppm
+until @_phase@ 07 900
+; (the summary takes the press once its table is up)
+wait "PRESS ALL" 60
+sleep 1
+shot @/09-summary1.ppm
+key SPACE 0.2
+until @_phase@ 01 120
+sleep 3
+key ESC 0.2
+sleep 1
+shot @/10-leaveask.ppm
+key ESC 0.2
+wait "CHOOSE A TABLE" 60
+sleep 2
+shot @/11-tables-again.ppm
+; back to the table, its game going on without us: a spectator
+key SPACE 0.2
+wait "SPECTATOR" 60
+sleep 3
+shot @/12-spectator.ppm
+dump
+; (the server gives the name its seat back: a player again, so leaving
+; asks first)
+key ESC 0.2
+sleep 1
+key ESC 0.2
+wait "CHOOSE A TABLE" 60
+sleep 1
+key ESC 0.2
+sleep 8
+dump
+pass

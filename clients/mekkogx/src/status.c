@@ -43,6 +43,21 @@ extern const uint8_t fx_land[];
 #define LB_NAME_X    12
 #define LB_SPEC_X    40
 #define LB_HELP_ROW  20
+#elif TCOLS == 24
+#define SU_MONEY_X   3          /* (the Challenger 1P) 6 digits: ends at 8 */
+#define SU_MONEY_H   4
+#define SU_LAND_X    10         /* 5 digits: ends at 14 */
+#define SU_LAND_H    11
+#define SU_GOODS_X   17         /* 6 digits: ends at 22 */
+#define SU_GOODS_H   18
+#define SU_TOTAL_X   16         /* 7 digits */
+#define SU_TOTAL_L   3
+#define SU_COLONY_X  3
+#define GO_FIRST_X   2
+#define GO_FOUNDER_X 14
+#define LB_NAME_X    4
+#define LB_SPEC_X    13
+#define LB_HELP_ROW  20         /* (it takes two rows) */
 #else
 #define SU_MONEY_X   10         /* 6 digits: ends at cell 15 */
 #define SU_MONEY_H   11

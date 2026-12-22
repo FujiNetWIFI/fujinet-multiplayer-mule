@@ -20,6 +20,11 @@
  * The open and the close are fujinet-lib's (a wait, once). Before anything
  * else uses the bus (appkeys), nt_quiesce lets the call going finish.
  *
+ * With FB_OWN_OPEN (the Challenger 1P) the open, the close and the first
+ * look are packets of our own, waited on, so fujinet-lib is only needed
+ * where the boot is (the appkeys); and the clock there runs only when it is
+ * looked at (frame_tick), so the waits look.
+ *
  * With FB_PROBE (MS-DOS) the wire is found at the first open: a STATUS on
  * each candidate (fb_try), and the first to answer is kept. If none does,
  * the same calls go through fujinet-lib instead, each one waited on (lib),
@@ -98,6 +103,17 @@ uint8_t fb_cnt[4];
 static uint8_t found, lib, libr;
 #endif
 
+#ifdef FB_OWN_OPEN
+#define C_OPEN    0x4F
+#define C_CLOSE   0x43
+#define F_A1_A2_D 0x0A          /* two 8-bit fields, then data */
+static uint8_t call(uint8_t cmd, uint8_t fields, const uint8_t *data, uint8_t len);
+
+uint8_t nt_detect(void)
+{
+    return call(C_STATUS, F_REPLY, 0, 0) != 0;
+}
+#else
 uint8_t nt_detect(void)
 {
 #ifdef PLAT_NET_PROBE
@@ -106,6 +122,7 @@ uint8_t nt_detect(void)
 #endif
     return network_init() == FN_ERR_OK;
 }
+#endif
 
 static uint16_t fold(uint16_t chk, const uint8_t *p, uint8_t n)
 {
@@ -250,6 +267,18 @@ static uint8_t collect(void)
     return 0;
 }
 
+#ifdef FB_OWN_OPEN
+/* A call waited for: its reply judged (1 an ACK), or 0 when none came. */
+static uint8_t call(uint8_t cmd, uint8_t fields, const uint8_t *data, uint8_t len)
+{
+    uint8_t judged;
+    request(cmd, fields, data, len, sbuf, sizeof(sbuf));
+    while (!(judged = collect()) && (uint16_t)(frame_count - started) < WAIT_MAX)
+        frame_tick();
+    return judged;
+}
+#endif
+
 static void start_status(void)
 {
     request(C_STATUS, F_REPLY, 0, 0, sbuf, sizeof(sbuf));
@@ -359,8 +388,12 @@ static void step(void)
 void nt_quiesce(void)
 {
     hold = 1;                               /* (nothing new starts) */
-    while (state != T_IDLE)
+    while (state != T_IDLE) {
+#ifdef FB_OWN_OPEN
+        frame_tick();
+#endif
         step();
+    }
     hold = 0;
     fb_release();
 }
@@ -370,6 +403,10 @@ uint8_t nt_open(const char *host, uint16_t port)
 {
     char *p = dev;
     const char *s = "N:TCP://";
+
+#ifdef FB_OWN_OPEN
+    p += 2;                                 /* (after the mode and translation) */
+#endif
 
     nt_quiesce();
     while (*s)
@@ -384,8 +421,16 @@ uint8_t nt_open(const char *host, uint16_t port)
     flen = fover = qlen = tlen = 0;
     down = resends = dropped = 0;
     polled = frame_count - 1;
+#ifdef FB_OWN_OPEN
+    dev[0] = OPEN_MODE_RW;
+    dev[1] = OPEN_TRANS_NONE;
+    if (call(C_OPEN, F_A1_A2_D, (uint8_t *)dev, (uint8_t)(p - dev) + 1) != 1)
+        return 0;
+    state = T_IDLE;
+#else
     if (network_open(dev, OPEN_MODE_RW, OPEN_TRANS_NONE) != FN_ERR_OK)
         return 0;
+#endif
 #ifdef FB_PROBE
     if (!found && !lib) {
         uint8_t i, r = 0;
@@ -410,7 +455,12 @@ uint8_t nt_close(void)
 {
     nt_quiesce();
     qlen = tlen = 0;
+#ifdef FB_OWN_OPEN
+    call(C_CLOSE, 0, 0, 0);
+    state = T_IDLE;
+#else
     network_close(dev);
+#endif
     return 1;
 }
 

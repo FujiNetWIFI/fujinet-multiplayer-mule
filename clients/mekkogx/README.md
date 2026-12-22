@@ -5,7 +5,7 @@ A C client for the M.U.L.E. Tournament server in this repository, built with the
 - it sends the player's moves;
 - it plays every animation itself at the original's speed.
 
-There are thirteen platforms:
+There are fourteen platforms:
 - the **Apple II**: a 128K enhanced //e, //c or IIgs, in HGR colour, with speaker sound;
 - the **TRS-80 Color Computer 1 or 2** with 64K, in PMODE 4 artifact colour, with 1-bit sound;
 - the **IBM PC** with 128K and CGA (4 colours, PC speaker), or the **PCjr** (16 colours, its SN76496), under MS-DOS with FUJINET.SYS;
@@ -18,7 +18,8 @@ There are thirteen platforms:
 - the **Atari 7800**, as a SuperGame image the FujiNet 7800 cartridge runs, with the Atari 800's graphics (the original's) drawn by MARIA and the Atari's effects on the cartridge's POKEY;
 - the **Atari 5200**, as a Super Cart image the FujiNet 5200 cartridge runs: the Atari 800 version itself, on the same ANTIC, GTIA and POKEY;
 - the **Heathkit H89** under CP/M or HDOS, with the H89-ESP32 FujiNet card, drawn on its H19 terminal in the terminal's own characters (and its one beep);
-- the **ZX Spectrum** (48K, 128K, +2, +2A, +3) with the FujiNet card, as a tape: the Adam's pictures on the Spectrum's own screen, its effects on the AY (on a 48K, the beeper).
+- the **ZX Spectrum** (48K, 128K, +2, +2A, +3) with the FujiNet card, as a tape: the Adam's pictures on the Spectrum's own screen, its effects on the AY (on a 48K, the beeper);
+- the **Ohio Scientific Challenger 1P** (or Superboard II) with the FujiNet card, as a disk: the picture in the ROM's own characters, on the stock 24 x 24 screen or the Series II's 48 x 12, in the 630 board's colours and on its tone generator when there is one.
 
 The Adam, the MSX, the SMS and the ZX Spectrum share their graphics code (`src/tms9918`): the first two have a TMS9918A, and the SMS and the Spectrum show the same cells in their own modes.
 
@@ -40,6 +41,7 @@ The code is split so other MekkoGX targets can follow:
 | `src/atari7800/` | the Atari 7800 implementation (cc65, the display in 6502 assembly; the Atari's rows and sprites as MARIA's display lists, its sound the Atari's `snd.s`) |
 | `src/atari5200/` | the Atari 5200 implementation (cc65): `src/atari`'s screen, sprites and sound assembled for the 5200 (`src/atari/hw.inc`), and the cartridge's start, banks, transport and controller |
 | `src/h89/` | the Heathkit H89 implementation (z88dk, CP/M and HDOS, the phases as overlays; the H19 terminal's characters, sent by difference) |
+| `src/osic1p/` | the Challenger 1P implementation (cc65; the ROM's characters, written straight to the screen, much of it 6502 assembly; both screens one program, the layout being data; the phases as overlays read off the disk through the 610's floppy) |
 | `src/zxspectrum/` | the ZX Spectrum implementation (z88dk; the TMS9918A's cells on the Spectrum's bitmap and attributes, software sprites in Z80 assembly; the phases, the art and the strings in the FujiNet card's RAM) |
 
 A new platform is a `src/<platform>/` directory implementing those headers, plus its line in `PLATFORMS`.
@@ -811,6 +813,58 @@ The overlay window and the state are in the RAM the ULA contends while it draws 
     SERVER=1 TAP=$PWD/r2r/zxspectrum-auto/mule.tap tools/zxsim/zxsim.sh tools/zxsim/scen/soak48.txt out/
     MODEL=128k tools/zxsim/shot.sh ../../screenshots/scenes/09-develop-map.scen out/
 
+## The Challenger 1P version
+
+A disk (`.65d`) for an Ohio Scientific Challenger 1P or Superboard II with the FujiNet card (fujinet-firmware `pico/osic1p`: the card's 24K of RAM at $2000-$7FFF, its 610 floppy, its pipe at $C200). It runs on the stock 24 x 24 screen or the Series II's 48 x 12, black and white or in the 630 board's colours, as CONFIG's screen setting says: one program, the layout being data it reads at the start.
+
+    make osic1p                                # r2r/osic1p/mule.65d (and mule.map, mule.lbl)
+    make osic1p ENDPOINT=http://myhost:8080    # the server: its host, stream port 9902
+    make osic1p AUTOPLAY=1                     # r2r/osic1p-auto/mule.65d, which plays by itself
+
+- **What it needs:** cc65 (2.19), Python 3. fujinet-lib's osic1p target is on the tschak909 fork's `osic1p-dev`: the Makefile archives it at `FNLIB_OSI_REV` from `FNLIB_OSI_REPO` (`~/Workspace/fujinet-lib`). Only the parts the appkeys and the quit call are built (into the boot's overlay); the stream's own open and close are `src/nstrans_fb.c`'s (`FB_OWN_OPEN`). The build itself is `tools/osi/build.mk`.
+- **No art from the Atari disk:** a C1P can't define its characters. The map, the town and the sprites are the ROM's (chgsup2): the M.U.L.E. is its robot, the players its men, crops a tree, a burst, a pick and a gem, mountains ^^, the river ripples; bars and price lines its fills in eighths of a cell.
+- **The disk** (`tools/osi/mkdisk.py`): track 0 is the boot (`tools/osi/boot.s`, FujiBlast's), which loads the program at $1000; then the two layouts and the five phases' overlays, each on whole tracks of an OS-65D sector of 7 pages (8 end too late to step to the next track before its index: a track would cost two turns). The program's `MOVL` table says where.
+- **Booting it:** CONFIG mounts it in drive A and ESC boots it (the ROM's D).
+
+**Memory** (`src/osic1p/mule.cfg`): 31K for everything, so it is tight (`tools/osi/ovlcheck.py` prints the overlay window's use at every link, and fails the link on a call into an overlay from outside it):
+
+| Range | Use |
+|---|---|
+| $0002-$00FF | zero page: cc65's, the sprites' tables, the keyboard's rows (nothing else runs: no ROM calls, no interrupts) |
+| $0100-$0163 | what the sprites keep: the 6502 stack's page, under the stack |
+| $0200-$067F | the layout (`tools/osi/mklayout.py`: `lay24.bin` or `lay48.bin`) |
+| $0680-$0FFF | the game's state and the network's buffers (LOWBSS) |
+| $1000- | the program, then its other variables, then the C stack |
+| $66B0-$7FFF | the overlay window: a phase's code, read off the disk at a phase change (`bank.c`, `track.s`), the boot's, the summary's and production's variables after it |
+
+What made it fit: the drawing in 6502 assembly (`gfxa.s`); the strings packed by byte pairs (`tools/osi/mkstr.py`: 4K to 2.3K), the player events' in the development overlay and the colony's ratings in the summary's; the start's code in the boot's overlay, which is read first. The development overlay fills the window: anything added to `develop.c` or `auction.c` needs room found here.
+
+**The screen** (`gfx.c`, `gfxa.s`): written straight to the screen and, with the 630's colour on, to its colour memory. For each of four screens (the text screens, the auctions, the map, the town) the layout says how the Atari's x and y become a column and a row (a multiply, in assembly), and where each of the game's 24 text rows of 24 columns goes. On 48 x 12 the text screens are folded, two rows to a line, so a two-line message reads as one line; the map's plots are 5 x 2 cells (2 x 3 on 24 x 24), the time bar and the auctions' bars and lines are fills in eighths of a cell.
+- **Colour** on the 630 is a nibble a cell and its background a dim copy of it: a player's plots are tinted their colour, as are their names and numbers. Without colour the players are their seat numbers, on the plots and as the figures.
+- **Sprites** are characters too: each keeps the cells it covers, a drawing under it goes into what it keeps (the lowest slot over a cell keeps the real background), and a flush takes them all off and puts them back on when any moved.
+
+**The clock and the sound.** Nothing on a C1P interrupts and its frame can't be read: the clock is the card's TICK (a millisecond count), 3 jiffies to 50 ms (`clock.s`), folded in by every drawing call and by the track reader while it reads; the keys are scanned once a jiffy (`kb.s`). The effects are the MSX's on the 630's tone generator (one square wave, no volume); with no 630 there is no sound.
+
+**The network: stream mode, never waited on.** `src/nstrans_fb.c` on the card's pipe (`fbport.h`), as on the MSX's cartridge.
+
+**Controls:**
+
+| Key | Does |
+|---|---|
+| W A S D, the joystick (and the keys 4-7, which share its row) | walk; up/down in auctions; left/right in the lobby |
+| SPACE, the joystick's fire | the button |
+| RETURN | end your development turn, end the name |
+| ESC | leave the table (in a game it asks first: ESC again leaves); at the table list, back to the ROM's prompt, whose D boots CONFIG |
+| 0 | declare: sit this good out |
+| RUB OUT | rub out (the name) |
+| CTRL-S | the sound off / on |
+
+**Testing** (`tools/osisim`): on the FujiNet Go OSI desktop's core (its headless runner, with the card's own firmware and the in-process FujiNet), in a network namespace of its own (`osisim.sh`). `mkprobe.py` builds the runner with more steps: held keys, `peek`/`poke`, `rate` (a count a second), `until` (a byte's value, timed), `profile` (cycles by function, from the trace ring: `profile.py`), `dbg` (a debugger command) and the sound into a WAV. `scene.sh` runs a `screenshots/scenes` scene in the offline test mode, `scenes.sh` all of them; `SERVER=1` adds a private muleserver, `NETEM` an internet, `SSTREAM`/`EXTRA` a proxy, `TNFS=1` (with `TNETEM`) the disk from a tnfsd, as the lobby boots it. The live scenarios are in `tools/osisim/live`. `play.sh` opens the desktop's window on the disk, to play.
+
+    PREFS=3 tools/osisim/scenes.sh out/                     # every scene, 48 x 12 in colour
+    SERVER=1 TABLE=list NAME=- tools/osisim/osisim.sh tools/osisim/live/round.steps out/
+    DISK=$PWD/r2r/osic1p-auto/mule.65d SERVER=1 tools/osisim/osisim.sh tools/osisim/live/soak.steps out/
+
 ## Known limits
 
 - **Assay results in town only**, as in the Intellivision version: the server doesn't track where anyone stands.
@@ -827,6 +881,8 @@ The overlay window and the state are in the RAM the ULA contends while it draws 
 - **MS-DOS, CGA:** the fourth player is striped, and the fence around the town's corral is white.
 - **Adam: phase changes** read the phase's overlay (up to 6 blocks). That is quick from a FujiNet, and slow from a real tape.
 - **Adam: arrow keys** repeat rather than hold (the keyboard sends characters): walking is smoother with a controller.
+- **Challenger 1P: phase changes** read the phase's overlay off the disk: about a second from the card's SD, two or three over TNFS the first time (the card keeps 16 tracks: a round's overlays fit).
+- **Challenger 1P: quitting** goes to the ROM's prompt, whose D boots CONFIG; with card firmware from before fw #2839 (merged 2026-12-22) it boots the game again.
 - **ZX Spectrum: one pair of colours a cell.** A sprite colours the cells it covers (what else is in them takes its colour while it is there), and an owned plot's outline and the mountains in it share a cell's ink.
 - **ZX Spectrum: the auctions** are the busiest screens: with four players moving, the game goes round some 17 times a second and the bidders are drawn again about 8 times a second (where they are stays right). The SMS goes round about 29 times a second there.
 - **ZX Spectrum: a tape.** The FujiNet card's firmware doesn't load tapes yet (only the FujiNet Go Spectrum desktop and the card's development build do), and the game isn't tested on real hardware.

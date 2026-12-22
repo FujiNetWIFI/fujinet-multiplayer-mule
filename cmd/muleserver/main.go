@@ -77,6 +77,7 @@ func main() {
 			{Platform: "studio2", Url: "tnfs://apps.irata.online/mule/studio2/mule.st2"},
 			{Platform: "coleco", Url: "tnfs://apps.irata.online/mule/coleco/mule.col"},
 			{Platform: "spectrum", Url: "tnfs://apps.irata.online/mule/zxspectrum/mule.tap"},
+			{Platform: "osic1p", Url: "tnfs://apps.irata.online/mule/osic1p/mule.65d"},
 		})
 		log.Println("updating lobby at", lobby.Endpoint)
 	}

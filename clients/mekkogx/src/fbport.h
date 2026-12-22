@@ -27,6 +27,18 @@
 #define fb_getc()  (FB_GETC)
 #define fb_sent()
 #define fb_release()
+#elif defined(__OSIC1P__)
+/* The Challenger 1P's card: its pipe at $C200, read and written by plain
+ * LDA/STA (an indexed access reads too, and a read takes a byte); the card
+ * keeps what the FujiNet sends until it is read */
+#define FB_GETC   (*(volatile uint8_t *)0xC200)
+#define FB_PUTC   (*(volatile uint8_t *)0xC200)
+#define FB_STATUS (*(volatile uint8_t *)0xC201)
+#define fb_putc(byte) (FB_PUTC = (byte))
+#define fb_ready() (FB_STATUS & 0x80)
+#define fb_getc()  (FB_GETC)
+#define fb_sent()
+#define fb_release()
 #elif defined(__H89__)
 /* The H89's FujiNet card: its 82C55, polled (src/h89/fbport.c) */
 void fb_putc(uint8_t c);

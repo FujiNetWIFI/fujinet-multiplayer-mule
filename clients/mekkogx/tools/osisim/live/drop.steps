@@ -1,0 +1,7 @@
+; drop: our first frame is lost (osisim.sh SERVER=1 SSTREAM=9903
+; EXTRA="python3 tools/zxsim/dropproxy.py 9902 9903"), as a real FujiNet
+; loses it while it dials: the client says HELLO again until answered
+wait "STATUS SUMMARY" 90
+sleep 2
+shot @/in.ppm
+pass

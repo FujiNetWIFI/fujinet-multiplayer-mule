@@ -1,0 +1,62 @@
+; soak: the AUTOPLAY build plays its own seat (osisim.sh DISK=r2r/osic1p-auto/mule.65d
+; SERVER=1): every 2 minutes the round, the phase, the link counters (ns_cnt:
+; nsnet.c; fb_cnt: bad replies, none came, resends, reads dropped) and a picture
+wait "STATUS SUMMARY" 120
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak00.ppm
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak01.ppm
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak02.ppm
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak03.ppm
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak04.ppm
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak05.ppm
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak06.ppm
+sleep 120
+peek @_rnd@ 1
+peek @_phase@ 1
+peek @_ns_cnt@ 4
+peek @_fb_cnt@ 4
+rate @_osi_passes@ 3 passes
+shot @/soak07.ppm
+dump
+pass
