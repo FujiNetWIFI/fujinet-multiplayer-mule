@@ -1,0 +1,15 @@
+; cut: the link is cut once, 60 s in (osisim.sh SERVER=1 SSTREAM=9903
+; EXTRA="python3 tools/zxsim/cutproxy.py 9902 9903 60"): the client dials
+; again and plays on in its seat (the proxy logs each link)
+wait "STATUS SUMMARY" 90
+sleep 3
+key SPACE 0.2
+until @_phase@ 01 60
+sleep 70
+dump
+sleep 40
+peek @_phase@ 1
+peek @_net_fail@ 1
+dump
+shot @/after-cut.ppm
+pass

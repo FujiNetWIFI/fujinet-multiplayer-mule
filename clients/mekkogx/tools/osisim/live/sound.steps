@@ -1,0 +1,12 @@
+; sound: the 630's effects in the offline scenes, recorded (osisim.sh
+; TABLE=- NAME=-): the summary's alert (the two-note call to the stick),
+; the town walk's steps and the outfitter, the trading's ticks and trades
+wait "TOURNAMENT" 90
+recstart @/summary.wav
+poke @_test_hook+1@ 08
+poke @_test_hook+2@ 00
+poke @_test_hook+3@ 00
+poke @_test_hook@ 5A
+sleep 14
+recstop
+pass

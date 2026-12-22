@@ -47,6 +47,12 @@
 #define TCOLS 32
 #define BIGW  1
 #define TX(c) ((uint8_t)(((c) * 3 + 2) >> 2))
+#elif defined(__OSIC1P__)
+/* the Challenger 1P: 24 columns of its own characters, big text as small
+ * (src/osic1p/gfx.c shows the same grid on the 48 x 12 screen) */
+#define TCOLS 24
+#define BIGW  1
+#define TX(cell) ((uint8_t)(((cell) * 3) / 5))
 #elif defined(__H89__)
 /* the H19 terminal: 80 columns of its own characters, big text as small */
 #define TCOLS 80

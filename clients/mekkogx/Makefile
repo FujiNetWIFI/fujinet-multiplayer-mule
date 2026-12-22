@@ -16,6 +16,7 @@
 #   make h89-boot                      r2r/h89-cpm/mule-boot.h8d (the same on a bootable 64K CP/M disk)
 #   make h89-hdos                      r2r/h89-hdos/mule.h8d (Heathkit H89, HDOS 2.0: MULE.ABS on an H17 disk)
 #   make zxspectrum                    r2r/zxspectrum/mule.tap (ZX Spectrum 48K-+3, the FujiNet card)
+#   make osic1p                        r2r/osic1p/mule.65d (Challenger 1P, the FujiNet card; 24x24 and 48x12)
 #   make ATR="path/to/M.U.L.E. (1983)(Electronic Arts)(US).atr"
 #                                      graphics from the original disk (never committed)
 #   make ENDPOINT=http://host:8080     server used when the lobby gave none (remembered)
@@ -716,6 +717,23 @@ build/fnlib-zx/fujinet-zxspectrum.lib: tools/z80/mkfnlib.sh
 	git -C $(FNLIB_ZX_REPO) archive $(FNLIB_ZX_REV) | tar -x -C build/fnlib-zx-src
 	ZOPT=-SO2 tools/z80/mkfnlib.sh build/fnlib-zx-src build/fnlib-zx zxspectrum
 	echo $(FNLIB_ZX_REV) > build/fnlib-zx/VERSION
+# ---- Challenger 1P: the FujiNet card --------------------------------------
+# A .65d disk (r2r/osic1p/mule.65d) made by tools/osi/build.mk (cc65): one
+# program for both screens (the layout is data, tools/osi/mklayout.py), the
+# phases as overlays read off the disk (src/osic1p/bank.c). fujinet-lib is
+# the osic1p target at FNLIB_OSI_REV (archived from FNLIB_OSI_REPO: the
+# tschak909 fork's osic1p-dev), of which only the appkeys' parts are built,
+# into the boot's overlay.
+FNLIB_OSI_REPO ?= $(HOME)/Workspace/fujinet-lib
+FNLIB_OSI_REV ?= 31ccfb9
+.PHONY: osic1p
+osic1p: gen/config.h build/fnlib-osi-src/VERSION
+	$(MAKE) -f tools/osi/build.mk FNLIB_OSI=$(CURDIR)/build/fnlib-osi-src $(if $(AUTOPLAY),AUTOPLAY=$(AUTOPLAY)) $(if $(XFLAGS),XFLAGS="$(XFLAGS)")
+build/fnlib-osi-src/VERSION:
+	rm -rf build/fnlib-osi-src && mkdir -p build/fnlib-osi-src
+	git -C $(FNLIB_OSI_REPO) archive $(FNLIB_OSI_REV) | tar -x -C build/fnlib-osi-src
+	echo $(FNLIB_OSI_REV) > $@
+
 gen/zxspectrum/gfx.c: tools/mkgfx_tms.py tools/tms/namco.bin tools/mkgfx_dos.py tools/mkgfx_pmode4.py tools/mkgfx_hgr.py $(ATR)
 	@mkdir -p gen/zxspectrum
 	@if [ -z "$(ATR)" ]; then \

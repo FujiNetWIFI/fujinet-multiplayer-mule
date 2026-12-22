@@ -19,10 +19,11 @@
 #define OV_AUCTION 4        /* auction.c */
 #define OV_DEVELOP 5        /* develop.c */
 
-/* The grant's: on the Atari 800 the summary's, as grant.c is linked there
- * (the Makefile): its overlays come off the disk, and the grant follows
- * the summary at once, its cursor on the move while a load would run. */
-#ifdef __ATARI__
+/* The grant's: on the Atari 800 and the Challenger 1P the summary's, as
+ * grant.c is linked there (the Makefile, tools/osi/build.mk): their
+ * overlays come off the disk, and the grant follows the summary at once,
+ * its cursor on the move while a load would run. */
+#if defined(__ATARI__) || defined(__OSIC1P__)
 #define OV_GRANTPH OV_STATUS
 #else
 #define OV_GRANTPH OV_GRANT

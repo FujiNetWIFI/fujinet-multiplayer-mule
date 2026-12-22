@@ -1,0 +1,12 @@
+; sound-game: the 630's effects in a live game, recorded (osisim.sh
+; DISK=<the AUTOPLAY disk> SERVER=1 PREFS=2): the summary's alert, then the
+; grant and the development, then a goods auction's ticks and trades
+wait "STATUS SUMMARY" 120
+recstart @/game-start.wav
+sleep 60
+recstop
+until @_phase@ 06 400
+recstart @/auction.wav
+sleep 30
+recstop
+pass

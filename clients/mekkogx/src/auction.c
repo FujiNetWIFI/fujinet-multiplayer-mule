@@ -41,6 +41,11 @@ static const uint8_t au_fx[5] = { TX(0), TX(10), TX(20), TX(30), TX(40) };
 #define AU_FX(i)  au_fx[i]
 #define AU_FW(i)  (au_fx[(i) + 1] - au_fx[i])
 #endif
+#if TCOLS == 24
+#define AU_UNITS_X(seat) (AU_FX(seat) + 2)    /* (a 6-cell field: under its money) */
+#else
+#define AU_UNITS_X(seat) (AU_FX(seat) + 4)
+#endif
 
 static const uint8_t col_x[4] = { 39, 63, 87, 111 };
 
@@ -284,7 +289,7 @@ static void au_money(void)
     for (i = 0; i < 4; ++i) {
         big_num(AU_FX(i), ROW_MONEY, au_pl(i)->money, 5, au_col(i));
         if (au_kind == 2 && au_stage >= STAGE_LEAD)
-            put_num(AU_FX(i) + 4, ROW_UNITS, au_pl(i)->goods[au_good], 4, C_WHITE);
+            put_num(AU_UNITS_X(i), ROW_UNITS, au_pl(i)->goods[au_good], 4, C_WHITE);
     }
 }
 

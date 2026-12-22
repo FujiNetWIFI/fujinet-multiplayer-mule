@@ -112,6 +112,9 @@ static void name_entry(void)
 }
 #endif
 
+#ifndef TABLE_HINT
+#define TABLE_HINT "UP/DOWN, " BUTTON_NAME "   " QUIT_HINT
+#endif
 #define TB_MAX 9
 #if TCOLS == 40
 #define TB_PLAYERS_X 30         /* each table's players, after its name */
@@ -159,7 +162,7 @@ void table_select(void)
 #ifdef KEYS_HINT
         text_center(22, KEYS_HINT, C_WHITE);
 #endif
-        text_center(23, "UP/DOWN, " BUTTON_NAME "   " QUIT_HINT, C_WHITE);
+        text_center(23, TABLE_HINT, C_WHITE);
         sel = 0;
         for (;;) {
             frame_wait();
