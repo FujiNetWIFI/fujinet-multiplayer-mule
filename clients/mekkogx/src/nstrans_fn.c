@@ -67,6 +67,14 @@ uint16_t nt_fail;               /* calls that failed (tools/dossim peeks it) */
 #define NT_FAILED()
 #endif
 
+#ifdef APPLE2GS
+/* What was drawn is on the screen at the next blank: let it be there before
+ * a long wait ("LOADING..."). */
+#define NT_SHOW() frame_wait()
+#else
+#define NT_SHOW()
+#endif
+
 #ifdef __APPLE2__
 /* Only boot.c calls these: they live in its overlay (main RAM is full). */
 #pragma code-name (push, "OVERLAY1")
@@ -80,6 +88,7 @@ uint8_t nt_detect(void)
     if (!plat_net_probe())
         return 0;
 #endif
+    NT_SHOW();
     return network_init() == FN_ERR_OK;
 }
 
@@ -107,6 +116,7 @@ uint8_t nt_open(const char *host, uint16_t port)
 #ifdef _CMOC_VERSION_
     unit = network_unit(dev);
 #endif
+    NT_SHOW();
     if (network_open(dev, OPEN_MODE_RW, OPEN_TRANS_NONE) != FN_ERR_OK)
         return 0;
     return 1;
@@ -213,6 +223,21 @@ uint8_t nt_get(char *c)
     *c = rbuf[0];
     return 1;
 }
+
+#ifdef APPLE2GS
+uint8_t __fastcall__ ns_copy0(uint8_t *dst, const uint8_t *from, uint8_t size);     /* fast.s */
+uint8_t nt_run(uint8_t *dst, uint8_t room)
+{
+    uint8_t size = (uint8_t)(rlen - rpos);         /* (NT_RBUF at most) */
+    if (size > room)
+        size = room;
+    if (size) {
+        size = ns_copy0(dst, rbuf + rpos, size);
+        rpos += size;
+    }
+    return size;
+}
+#endif
 
 /* A frame is gathered, then sent in one write. */
 uint8_t nt_put(uint8_t c)

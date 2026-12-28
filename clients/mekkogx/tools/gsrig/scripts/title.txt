@@ -1,0 +1,9 @@
+until @test_hook+1 0xC3 1500
+wait 6
+snap title
+regs
+peek @frame_count 2
+wait 60
+peek @frame_count 2
+snap after
+text

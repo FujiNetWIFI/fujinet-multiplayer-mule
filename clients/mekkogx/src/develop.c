@@ -966,6 +966,9 @@ void develop_tick(void)
 }
 
 #ifdef MULE_AUTOPLAY
+#ifdef APPLE2GS
+#pragma code-name (push, "CODE")        /* (its overlay is full) */
+#endif
 /* ---------------------------------------------------------------------------
  * Autoplay: our turn as a player walks it, the stick held a frame at a
  * time. Buy a M.U.L.E. at the corral, outfit it for our first empty plot
@@ -1117,6 +1120,9 @@ void ap_develop(void)
     inp_dir = d;
 }
 #ifdef __NES__
+#pragma code-name (pop)
+#endif
+#ifdef APPLE2GS
 #pragma code-name (pop)
 #endif
 #endif
