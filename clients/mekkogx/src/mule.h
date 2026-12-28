@@ -120,6 +120,11 @@ void text_center(uint8_t ty, const char *s, uint8_t col);
 void big_center(uint8_t ty, const char *s, uint8_t col);
 void put_num(uint8_t tx, uint8_t ty, uint16_t v, uint8_t w, uint8_t col);  /* right aligned */
 void big_num(uint8_t tx, uint8_t ty, uint16_t v, uint8_t w, uint8_t col);
+#ifdef APPLE2GS
+void num_right(char *buf, uint16_t val, uint8_t wide);       /* (for auction.c) */
+extern uint8_t pass_full;       /* main.c: this time round has its work: the network waits */
+void ns_prev(void);             /* nsnet.c: prev = st, what came since the last time */
+#endif
 uint8_t fmt_num(char *dst, uint16_t v);
 
 /* ---- the map (map.c) -------------------------------------------------- */

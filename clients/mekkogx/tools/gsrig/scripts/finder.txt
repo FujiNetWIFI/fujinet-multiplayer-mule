@@ -1,0 +1,32 @@
+# tools/gsrig/finder.sh: the game's icon in its window; started by it, left
+# with ESC, back in the Finder
+wait 1500
+key 36
+wait 1500
+settle 300 12000
+snap f0-desk
+dbl 569 137
+wait 300
+settle 200 6000
+snap f1-window
+dbl 185 50
+wait 1500
+snap f2-table
+key 0x35
+wait 400
+snap f3-tables
+key 0x35
+wait 1500
+settle 300 12000
+snap f4-finder
+key 36
+wait 1500
+settle 300 12000
+snap f5-back
+dbl 569 137
+wait 300
+settle 200 6000
+wait 300
+dbl 185 61
+wait 1500
+snap f6-again

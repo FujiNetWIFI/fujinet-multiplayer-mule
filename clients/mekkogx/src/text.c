@@ -39,15 +39,18 @@ uint8_t fmt_num(char *dst, uint16_t v)
     return n;
 }
 
-static void num_right(char *buf, uint16_t v, uint8_t w)
+#ifndef APPLE2GS
+static
+#endif
+void num_right(char *buf, uint16_t val, uint8_t wide)
 {
-    char d[6];
-    uint8_t n = fmt_num(d, v);
-    memset(buf, ' ', w);
-    buf[w] = 0;
-    if (n > w)
-        n = w;
-    memcpy(buf + w - n, d + (strlen(d) - n), n);
+    char digits[6];
+    uint8_t cnt = fmt_num(digits, val);
+    memset(buf, ' ', wide);
+    buf[wide] = 0;
+    if (cnt > wide)
+        cnt = wide;
+    memcpy(buf + wide - cnt, digits + (strlen(digits) - cnt), cnt);
 }
 
 void put_num(uint8_t tx, uint8_t ty, uint16_t v, uint8_t w, uint8_t col)

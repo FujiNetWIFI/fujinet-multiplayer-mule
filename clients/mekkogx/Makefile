@@ -1,6 +1,6 @@
 # clients/mekkogx/Makefile -- M.U.L.E. for FujiNet 8-bit computers (MekkoGX).
 #
-#   make apple2                        r2r/apple2/mule.po (ProDOS, 128K //e, IIc, IIgs)
+#   make apple2                        r2r/apple2/mule.po (ProDOS: 128K //e, IIc, and the IIgs's own)
 #   make coco                          r2r/coco/mule.dsk (DECB, 64K CoCo 1/2)
 #   make msdos                         r2r/msdos/mule.img (MULE.EXE: 128K PC with CGA, or PCjr;
 #                                      MULEJR.EXE: the PCjr's own)
@@ -62,6 +62,11 @@ endif
 LDFLAGS_EXTRA_APPLE2 += -C src/apple2/mule-hgr.cfg -m build/mule-apple2.map
 EXECUTABLE_EXTRA_DEPS_APPLE2 += src/apple2/mule-hgr.cfg
 DISK_BASIC_SYSTEM =
+ifeq ($(PLATFORM),apple2)
+  # (apple2/disk-post puts the programs on the disk itself)
+  DISK_EXECUTABLES =
+  DISK_EXTRA_DEPS = $(BUILD_EXEC) build/apple2gs/mulegs build/a2loader.bin
+endif
 
 include mekkogx/toplevel-rules.mk
 
@@ -83,10 +88,36 @@ $(A2OBJ)/apple2/input.o: CFLAGS += --code-name LC
 $(A2OBJ)/apple2/sound.o: CFLAGS += --code-name LC
 $(A2OBJ)/apple2/plat.o:  CFLAGS += --code-name LC
 
-# The overlays and aux data go on the disk as MULE.1 .. MULE.7 (binary).
+# MULE.SYSTEM is our own loader (tools/a2loader): it starts MULEGS on a
+# IIgs, MULE (put on the disk without its hi-res page's zeros) on the
+# others. MULEGS, Super Hi-Res and the Ensoniq's sound, and its Finder icon
+# are tools/apple2gs/build.mk's. The overlays and aux data of MULE's go on
+# the disk as MULE.1 .. MULE.7 (binary). (ac gives no error on a full disk:
+# each file is read back.)
+A2FILES = build/a2loader.bin:MULE.SYSTEM build/mule.nop:MULE \
+          $(foreach num,1 2 3 4 5 6 7,$(EXECUTABLE).$(num):MULE.$(num)) \
+          build/apple2gs/mulegs:MULEGS build/apple2gs/mule.icn:ICONS/MULE.ICONS
 apple2/disk-post::
+	python3 tools/a2loader/nopages.py $(EXECUTABLE) build/mule.nop
+	ac -p $(DISK) MULE.SYSTEM SYS 0x2000 < build/a2loader.bin
+	ac -p $(DISK) MULE BIN 0x0803 < build/mule.nop
 	for n in 1 2 3 4 5 6 7; do \
 	  ac -p $(DISK) MULE.$$n BIN 0x0000 < $(EXECUTABLE).$$n || exit 1; done
+	ac -p $(DISK) MULEGS BIN 0x0803 < build/apple2gs/mulegs
+	ac -p $(DISK) ICONS/MULE.ICONS ICN 0x0000 < build/apple2gs/mule.icn
+	@ac -l $(DISK) | tail -18
+	@for f in $(A2FILES); do ac -g $(DISK) $${f#*:} | cmp - $${f%%:*} || \
+	  { echo "$(DISK): $${f#*:} is not whole (the disk is full?): do not use it"; exit 1; }; done
+
+# (before the disk is begun; a new disk only if they come out newer)
+build/apple2gs/mulegs: FORCE
+	@$(MAKE) --no-print-directory -f tools/apple2gs/build.mk $(if $(ATR),ATR="$(ATR)") \
+	  FNINC=$(FUJINET_LIB_INCLUDE) FNDIR=$(FUJINET_LIB_DIR) FNLIB=$(FUJINET_LIB_LDLIB)
+
+build/a2loader.bin: tools/a2loader/loader.s tools/a2loader/loader.cfg
+	@mkdir -p build
+	ca65 -o build/a2loader.o tools/a2loader/loader.s
+	ld65 -C tools/a2loader/loader.cfg -o $@ build/a2loader.o
 
 # ---- CoCo 1/2 ---------------------------------------------------------------
 # 64K, all-RAM once running (src/coco/bank.c). CMOC has no section pragma:

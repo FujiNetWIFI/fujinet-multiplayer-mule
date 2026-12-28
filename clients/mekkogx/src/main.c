@@ -21,6 +21,9 @@ const uint8_t pl_col[4] = { C_BLUE, C_PURPLE, C_GREEN, C_P3 };
  * [2] stage/event/seat, [3] player event. The game answers $A5. */
 uint8_t test_hook[4] = { 1, 0, 0, 0 };  /* initialised: in DATA, loaded early and
                                          * clear of the LC image in BSS */
+#ifdef APPLE2GS
+uint8_t pass_full;
+#endif
 uint8_t dbg_at;                 /* where the loop is (tools/a2sim peeks it) */
 
 /* The overlay each phase's code is in (bank.h). */
@@ -140,6 +143,11 @@ void state_arrived(void)
         enters[phase]();
     }
     states[phase]();
+#ifdef APPLE2GS
+    if (!test_mode)
+        ns_prev();              /* (what has come, not all of it) */
+    else
+#endif
     memcpy(&prev, &st, sizeof(MuleState));
     last_phase = phase;
     last_round = rnd;
@@ -304,6 +312,13 @@ void main(void)
         dbg_at = 6;
         /* the network: one step a frame */
         if (net_busy()) {
+#ifdef APPLE2GS
+            /* (the auction's players just moved: with a state as well it
+             * would be more than a frame, so that is the next one's) */
+            if (pass_full)
+                pass_full = 0;
+            else
+#endif
             if (net_step())
                 reply();
         } else {

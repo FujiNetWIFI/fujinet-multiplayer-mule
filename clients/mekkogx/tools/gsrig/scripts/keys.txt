@@ -1,0 +1,52 @@
+# NAME= TABLE= rig.sh: a new player: the name asked for, the table chosen,
+# ready by the button, the sound off and on, the leave question, out to the
+# tables and in again; the 50 Hz clock's sums
+until @test_hook+1 0xC3 1500
+wait 200
+snap k0-name
+key B
+wait 8
+key O
+wait 8
+key X
+wait 8
+key 8
+wait 8
+key B
+wait 20
+snap k1-typed
+key 13
+wait 240
+snap k2-tables
+key 32
+wait 200
+snap k3-lobby
+peek @phase 3
+key 21
+wait 60
+snap k4-species
+key 19
+wait 10
+peek @snd_muted
+key 19
+wait 10
+peek @snd_muted
+key 32
+wait 500
+snap k5-started
+peek @phase 3
+key 27
+wait 40
+snap k6-leave
+key N
+wait 60
+snap k7-stayed
+key 27
+wait 40
+key 27
+wait 300
+snap k8-tables
+peek @frame_count 2
+poke @clk_pal 1
+wait 600
+peek @frame_count 2

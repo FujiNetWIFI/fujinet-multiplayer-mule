@@ -33,6 +33,9 @@ static uint8_t btn_latch, key_latch;
 static uint8_t joy_on, joy_axis, joy_x = 128, joy_y = 128;
 
 uint8_t paddle(uint8_t n);      /* pread.s */
+#ifdef APPLE2GS
+uint16_t sticks(void);          /* both at once (apple2gs/gslow.s) */
+#endif
 
 void input_init(void)
 {
@@ -71,10 +74,18 @@ void input_poll(void)
     btn = key_btn || (BUTN0 & 0x80) || (BUTN1 & 0x80);
 
     if (joy_on) {
+#ifdef APPLE2GS
+        if (joy_axis ^= 1) {            /* both, every other frame */
+            uint16_t both = sticks();
+            joy_x = (uint8_t)both;
+            joy_y = (uint8_t)(both >> 8);
+        }
+#else
         if (joy_axis ^= 1)
             joy_x = paddle(0);
         else
             joy_y = paddle(1);
+#endif
         if (joy_x < 64) dir |= DIR_LEFT;
         if (joy_x > 192) dir |= DIR_RIGHT;
         if (joy_y < 64) dir |= DIR_UP;

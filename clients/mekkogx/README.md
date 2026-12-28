@@ -5,8 +5,9 @@ A C client for the M.U.L.E. Tournament server in this repository, built with the
 - it sends the player's moves;
 - it plays every animation itself at the original's speed.
 
-There are fourteen platforms:
-- the **Apple II**: a 128K enhanced //e, //c or IIgs, in HGR colour, with speaker sound;
+There are fifteen platforms:
+- the **Apple II**: a 128K enhanced //e or //c, in HGR colour, with speaker sound;
+- the **Apple IIgs** (ROM 01 with its 256K, or ROM 03), from the Apple II's disk: the Atari's pictures in Super Hi-Res, with shaded colours, and its effects on the Ensoniq;
 - the **TRS-80 Color Computer 1 or 2** with 64K, in PMODE 4 artifact colour, with 1-bit sound;
 - the **IBM PC** with 128K and CGA (4 colours, PC speaker), or the **PCjr** (16 colours, its SN76496), under MS-DOS with FUJINET.SYS;
 - the **Coleco Adam**, booted from a FujiNet disk or tape, with its SN76489;
@@ -30,6 +31,7 @@ The code is split so other MekkoGX targets can follow:
 | `src/*.c` | the game, platform neutral: protocol, phases, walking, the sprite scripts, text |
 | `src/platform-specific/*.h` | what a platform provides: screen and sprites (`gfx.h`), input, sound, the 60 Hz clock (`plat.h`), far memory and overlays (`bank.h`) |
 | `src/apple2/` | the Apple II implementation |
+| `src/apple2gs/` | the Apple IIgs implementation (cc65, on the Apple II's network and keys; the drawing in 65816 assembly, in bank 1) |
 | `src/coco/` | the CoCo 1/2 implementation (CMOC) |
 | `src/msdos/` | the PC / PCjr implementation (Open Watcom) |
 | `src/tms9918/` | the TMS9918A screen and sprites, for the Adam and the MSX (z88dk); the SMS draws with it too |
@@ -48,7 +50,7 @@ A new platform is a `src/<platform>/` directory implementing those headers, plus
 
 ## Building
 
-    make apple2                               # r2r/apple2/mule.po (ProDOS, 140K)
+    make apple2                               # r2r/apple2/mule.po (ProDOS, 140K; the //e's and the IIgs's)
     make apple2 ATR="M.U.L.E. (1983)(Electronic Arts)(US).atr"
     make apple2 ENDPOINT=http://myhost:8080   # server used when the lobby didn't choose one (remembered)
 
@@ -114,6 +116,28 @@ A joystick works too if one is centred when the game starts.
 - **Counting frames.** The clock is the vertical blank ($C019, or the //c's VBL flag). The drawing routines check it every few milliseconds, so a busy frame still counts every blank.
 - **Catching up.** The game logic (walking, the grant cursor, auction lines, the scripts) runs once for every frame that passed. The game keeps the Atari's speeds even when drawing can't keep up.
 - **The network: stream mode over N:TCP** (`src/nsnet.c`, `src/nstrans_fn.c`), as on the Adam. An HTTP poll held the machine for the whole request (FujiNet makes the GET inside the first status call). A status call a frame is quick; the socket is read only when bytes wait, with `sp_read` itself (fujinet-lib's `network_read_nb` would ask the status again first: two SmartPort calls where one does). The server clock resynchronises the phase timers on every state.
+
+## The Apple IIgs version
+
+One disk holds both programs. Its `MULE.SYSTEM` (`tools/a2loader`) starts `MULEGS` on a IIgs and `MULE`, the hi-res one, on a //e or a //c. Hold H as it starts for the hi-res one on a IIgs. It boots by itself, or starts from GS/OS's Finder, where the disk has its own icon (`gfx/finder-icon.txt`) and ESC at the table list goes back.
+
+**The screen: Super Hi-Res, 320 x 200 in 16 colours a line.**
+- **Scaling.** Two pixels are exactly one Atari colour clock, so the art is the original's, unscaled (`tools/mkgfx_shr.py`).
+- **Colours.** A pixel is a number with one meaning on every screen (0 the background, 3-6 the players); a line's palette says what it looks like. That is where the shading comes from: the dusk behind the auctions, the rolling plains, the river, the shop fronts.
+- **Drawing.** It is drawn in bank 1, whose copy the hardware puts in bank $E1, by the 65816 code there (`engine.s`); the C in bank 0 fills in a direct page and calls it (`gs_call`). A sprite moves in one go, old place and new, clear of the beam.
+
+**Memory: 256K is enough.** The C runs in bank 0 in emulation mode, as on the //e. The art, the engine and the three overlays are kept in bank 1, so the disk is read once, at the start: no phase change loads anything. The map is in `src/apple2gs/mulegs.cfg`. `mulegs` is five packed pieces (`tools/apple2gs/pack.py`), which the loader unpacks.
+
+**The sound** (`snd.s`, `mksnd.py`): the effects are waves on the Ensoniq, made at build time.
+
+**The network** is the Apple II's. The original's 60 frames a second leave little room for a state, so of one only what is new is copied (`ns_blocks`), and in an auction only the digits that changed are drawn, two numbers at a time (`au_num`).
+
+**Testing** (`tools/gsrig`): GSplus's core with an in-process FujiNet and a private server, in a network namespace of its own, with no window. `tools/gsref` runs the same C on the host over a plain reference screen; `scenes.sh` compares every scene's screen memory with it, dot for dot. `speeds.sh` counts lost frames, and `autodisk.sh` makes a disk that plays its own seat, for whole games. `tools/a2rig` is the same for the //e's program, on AppleWin's core.
+
+    tools/gsrig/scenes.sh                              # every scene, against tools/gsref
+    tools/gsrig/speeds.sh                              # lost frames, a phase at a time
+    ROMVER=3 tools/gsrig/rig.sh tools/gsrig/scripts/keys.txt out/
+    tools/gsrig/finder.sh                              # started from the Finder, quit, started again
 
 ## Testing
 
@@ -869,7 +893,7 @@ What made it fit: the drawing in 6502 assembly (`gfxa.s`); the strings packed by
 
 - **Assay results in town only**, as in the Intellivision version: the server doesn't track where anyone stands.
 - **Other players' walks are reconstructed.** Computer turns are replayed as walks.
-- **Grey.** HGR has no grey: the plains are black and the mountains white.
+- **Grey.** HGR has no grey: the plains are black and the mountains white (not on a IIgs).
 - **Network pauses.** Animations pause briefly while a network call runs, because the Apple II has nothing to run them during a SmartPort call (the CoCo, during a DriveWire call).
 - **CoCo: phase changes** pause about a second while the phase's overlay is read.
 - **CoCo: grey** is black or white, and the fourth player is striped.

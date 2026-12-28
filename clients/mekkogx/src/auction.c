@@ -65,6 +65,16 @@ static uint8_t au_msg;          /* message on the message rows */
 static uint8_t au_blink;        /* seats whose sprite blinks (bit per seat) */
 static uint8_t au_show_t;       /* per-good status: step shown */
 static uint8_t au_bar[4], au_bar_t[4];
+#ifdef APPLE2GS
+static uint8_t au_full;         /* this pass has moved the players, or taken a state:
+                                 * a frame's work, so the label is the next one's */
+/* The numbers under the players, as they show: the money (0-3), then the
+ * units (4-7). */
+static uint8_t au_due;          /* those to be looked at, a bit each */
+static uint8_t au_num_i;
+static uint16_t au_val[8];
+static char au_str[8][6];
+#endif
 
 /* ---------------------------------------------------------------------------
  * Prices and lines.
@@ -163,6 +173,9 @@ void auction_isr(void)
     for (i = 0; i < 4; ++i)
         au_step(i);
     au_draw();
+#ifdef APPLE2GS
+    au_full = pass_full = 1;
+#endif
 }
 
 #if defined(__ATARI__) || defined(__LYNX__)
@@ -231,10 +244,48 @@ static uint8_t au_field(uint8_t i)
  * steps the last player's would never come. */
 static uint8_t au_lbl_i;
 
+#ifdef APPLE2GS
+static uint8_t au_turn;
+static uint8_t au_num(uint8_t num);
+static void au_message(void);
+static void au_land_line(void);
+#endif
+
 static void au_lbl_tick(void)
 {
     uint8_t i, n, x;
     uint16_t w;
+#ifdef APPLE2GS
+    if (au_full) {
+        au_full = 0;
+        return;
+    }
+    /* (the numbers, the message and the land price wait for a pass of their
+     * own too: two numbers, every other pass) */
+    ++au_turn;
+    if (au_due && (au_turn & 1)) {
+        x = 0;
+        for (n = 8; n && x < 2; --n) {
+            i = au_num_i = (au_num_i + 1) & 7;
+            if (au_due & (1 << i))
+                x += au_num(i);
+        }
+        if (x)
+            return;
+    }
+    if (au_turn & 2) {
+        w = au_hb;
+        au_land_line();
+        if (w != au_hb)
+            return;
+    } else {
+        i = au_msg;
+        w = au_sb;
+        au_message();
+        if (i != au_msg || w != au_sb)
+            return;
+    }
+#endif
     for (n = 4; n; --n) {
         i = au_lbl_i = (au_lbl_i + 1) & 3;
         if (au_role[i] == ROLE_NONE) {
@@ -280,6 +331,54 @@ static void au_labels(void)
 /* Money and (goods) units, in ten-cell fields under the players: again
  * only when a player's changed (a trade), not for every state that comes
  * (up to twenty a second; the big digits are slow to draw). */
+#ifdef APPLE2GS
+#pragma code-name (push, "CODE")        /* (the overlay is full) */
+/* Here a trade's numbers wait for passes of their own (au_lbl_tick), and
+ * only the digits that changed are drawn. */
+static uint8_t au_num(uint8_t num)
+{
+    static char buf[8];
+    uint8_t seat = num & 3, from, wide;
+    char *was = au_str[num];
+    uint16_t val = au_pl(seat)->money;
+    au_due &= ~(1 << num);
+    if (num > 3) {
+        if (au_kind != 2 || au_stage < STAGE_LEAD)
+            return 0;
+        val = au_pl(seat)->goods[au_good];
+    }
+    if (*was && val == au_val[num])
+        return 0;
+    au_val[num] = val;
+    wide = num > 3 ? 4 : 5;
+    num_right(buf, val, wide);
+    for (from = 0; buf[from] == was[from]; ++from)
+        if (!buf[from])
+            return 0;
+    while (buf[wide - 1] == was[wide - 1])
+        --wide;
+    strcpy(was, buf);
+    wide -= from;
+    if (num > 3)
+        gfx_textn(AU_UNITS_X(seat) + from, ROW_UNITS, buf + from, wide, C_WHITE);
+    else
+        gfx_bign(AU_FX(seat) + from * BIGW, ROW_MONEY, buf + from, wide, au_col(seat));
+    return 1;
+}
+
+static void au_money(void)
+{
+    uint8_t num;
+    au_due = 255;
+    if (!au_money_all)
+        return;
+    au_money_all = 0;
+    memset(au_str, 0, sizeof(au_str));      /* (nothing there: all of them) */
+    for (num = 0; num < 8; ++num)
+        au_num(num);
+}
+#pragma code-name (pop)
+#else
 static void au_money(void)
 {
     uint8_t i;
@@ -292,6 +391,7 @@ static void au_money(void)
             put_num(AU_UNITS_X(i), ROW_UNITS, au_pl(i)->goods[au_good], 4, C_WHITE);
     }
 }
+#endif
 
 /* The auction clock: a bar, a line for every tick left. Between states it
  * runs on by itself: the tick under way has tickLeft jiffies left, and
@@ -492,6 +592,9 @@ static void au_status_targets(void)
     }
 }
 
+#ifdef APPLE2GS
+#pragma code-name (push, "CODE")        /* (the overlay is full) */
+#endif
 /* Once the store's stock is shown: what each player needs next round, a
  * dotted line at that height by the bar and, under the player, how far
  * short (-) or over (+). */
@@ -519,6 +622,10 @@ static void au_need_draw(void)
         gfx_big(au_field(i) + BIGW, ROW_LBL, buf, w >= n ? C_WHITE : C_ORANGE);
     }
 }
+
+#ifdef APPLE2GS
+#pragma code-name (pop)
+#endif
 
 static void au_status_setup(void)
 {
@@ -637,6 +744,9 @@ static void au_stage_begin(void)
         snd_play(SND_ALERT);
     if (au_stage == STAGE_DONE)
         snd_play(SND_AUCTION_OVER);
+#ifdef APPLE2GS
+    au_full = 0;
+#endif
     au_labels();
 }
 
@@ -744,10 +854,12 @@ void auction_state(void)
     if (au_kind == 2 && au_stage == STAGE_SHOW)
         return;
     au_money();
+#ifndef APPLE2GS                /* (auction_tick, next, does these) */
     au_lines();
     au_timebar();
     au_message();
     au_land_line();
+#endif
     au_blinkers();
     au_draw();
     if (st.auction.traded != au_traded) {
@@ -755,6 +867,9 @@ void auction_state(void)
             snd_play(SND_TRADE);
         au_traded = st.auction.traded;
     }
+#ifdef APPLE2GS
+    au_full = 1;
+#endif
 }
 
 /* Tell the server when our stick changes (up, down, released). It is sent
@@ -843,6 +958,9 @@ void auction_tick(void)
             act_send(ACT_DECLARE, 0);
             au_labels();
         }
+#ifdef APPLE2GS
+        if (i != au_role[my_seat])      /* (nothing else moves them here) */
+#endif
         au_draw();
         return;
     }
@@ -854,6 +972,9 @@ void auction_tick(void)
 }
 
 #ifdef MULE_AUTOPLAY
+#ifdef APPLE2GS
+#pragma code-name (push, "CODE")        /* (its overlay is full) */
+#endif
 /* Autoplay, through the stick as a player would: in a land auction bid a
  * little over the opening price (a seat with fewer than six plots and the
  * money for it), each seat stopping at its own limit; declare a seller with
@@ -882,7 +1003,20 @@ void ap_auction(void)
         return;
     }
     have = au_pl(me)->goods[au_good];
+#ifdef APPLE2GS
+    {
+        /* (once a stage: every plot looked at every frame would be counted
+         * as the game's own time) */
+        static uint8_t was = 255, wanted;
+        if (was != (au_good | au_stage << 2)) {
+            was = au_good | au_stage << 2;
+            wanted = au_need(me, rnd + 1);
+        }
+        need = wanted;
+    }
+#else
     need = au_need(me, rnd + 1);
+#endif
     if (au_stage == STAGE_DECLARE) {
         if (ap_since() < 40)
             return;
@@ -904,4 +1038,7 @@ void ap_auction(void)
     else if (au_role[me] == ROLE_BUYER && need > have && au_pos[me] < st.auction.storeSell)
         inp_dir = DIR_UP;
 }
+#ifdef APPLE2GS
+#pragma code-name (pop)
+#endif
 #endif

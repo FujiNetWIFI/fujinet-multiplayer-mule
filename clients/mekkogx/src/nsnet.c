@@ -55,7 +55,7 @@ static uint8_t ns_taken;        /* bytes taken, mod 256 (SC_CREDIT) */
 static uint8_t fbuf[FMAX];
 static uint8_t flen, fover;
 
-#ifdef __APPLE2__
+#if defined(__APPLE2__) && !defined(APPLE2GS)
 /* The state being built is kept in aux RAM (mule-hgr.cfg's AUXSTAGE): main
  * RAM has no 550 bytes to spare. AUXMOVE takes it there and back, the
  * whole state in two halves so the clock (frame_tick) keeps counting. */
@@ -68,6 +68,34 @@ static void stage_get(void)
     aux_get(&st, _AUXSTAGE__, 275);
     frame_tick();
     aux_get((uint8_t *)&st + 275, _AUXSTAGE__ + 275, sizeof(MuleState) - 275);
+}
+#elif defined(APPLE2GS)
+/* Of a state only what came since the last is copied, by blocks of 32: a
+ * whole one is a tenth of a frame, and there may be ten a second, each
+ * copied to st and, once it is drawn, to prev. */
+#define BLOCKS 18               /* (the last of them 6 bytes) */
+static uint8_t stage[BLOCKS * 32];
+static uint8_t new_st[BLOCKS], new_prev[BLOCKS];
+static void stage_put(uint16_t off, const uint8_t *from, uint8_t size)
+{
+    uint8_t block = (uint8_t)(off >> 5), last;
+    if (!size)
+        return;
+    last = (uint8_t)((off + size - 1) >> 5);
+    memcpy(stage + off, from, size);
+    for (; block <= last; ++block)
+        new_st[block] = new_prev[block] = 1;
+}
+/* the blocks marked, copied, and the marks taken off (apple2gs/fast.s) */
+void __fastcall__ ns_blocks(uint8_t *dst, const uint8_t *from, uint8_t *marks);
+static void stage_get(void)
+{
+    ns_blocks((uint8_t *)&st, stage, new_st);
+}
+/* prev = st (state_arrived) */
+void ns_prev(void)
+{
+    ns_blocks((uint8_t *)&prev, (const uint8_t *)&st, new_prev);
 }
 #else
 static uint8_t stage[sizeof(MuleState)];
@@ -106,19 +134,26 @@ static void put(uint8_t c)
 
 /* One frame from the ring: 0 none (yet), 255 a bad one (dropped), else its
  * decoded length (type, payload; the sum left off) in fbuf. */
+#ifdef APPLE2GS
+uint8_t __fastcall__ ns_unpack(uint8_t *data, uint8_t size);  /* apple2gs/fast.s */
+#endif
 static uint8_t take_frame(void)
 {
     char c;
-    uint8_t i, o, k, code, n, s1, s2;
+#ifdef APPLE2GS
+    uint8_t got, size;
+#else
+    uint8_t from, dst, got, code, size, sum1, sum2;
+#endif
     for (;;) {
-        k = nt_get(&c);
-        if (k == NT_DROP) {
+        got = nt_get(&c);
+        if (got == NT_DROP) {
             ns_taken += (uint8_t)nt_dropped;    /* credit them all the same */
             fover = 1;              /* the frame they were in is bad */
             continue;
         }
-        if (k != 1) {
-            if (k == NT_LOST)
+        if (got != 1) {
+            if (got == NT_LOST)
                 lost = 1;
             return 0;
         }
@@ -128,40 +163,49 @@ static uint8_t take_frame(void)
                 fbuf[flen++] = c;
             else
                 fover = 1;
+#ifdef APPLE2GS
+            size = nt_run(fbuf + flen, FMAX - flen);   /* the rest of it at once */
+            flen += size;
+            ns_taken += size;
+#endif
             continue;
         }
-        n = flen;
+        size = flen;
         flen = 0;
         if (fover) {
             fover = 0;
             return 255;
         }
-        if (n == 0)
+        if (size == 0)
             continue;               /* an empty frame (or our own 0, echoed) */
+#ifdef APPLE2GS
+        return ns_unpack(fbuf, size);  /* (as below) */
+#else
         /* COBS, in place: a code is 1 + the bytes up to the next 0 (none
          * after the last block, nor after a full one of 254) */
-        i = o = 0;
-        while (i < n) {
-            code = fbuf[i++];
-            for (k = 1; k < code; ++k) {
-                if (i >= n)
+        from = dst = 0;
+        while (from < size) {
+            code = fbuf[from++];
+            for (got = 1; got < code; ++got) {
+                if (from >= size)
                     return 255;
-                fbuf[o++] = fbuf[i++];
+                fbuf[dst++] = fbuf[from++];
             }
-            if (code != 0xFF && i < n)
-                fbuf[o++] = 0;
+            if (code != 0xFF && from < size)
+                fbuf[dst++] = 0;
         }
-        if (o < 3)
+        if (dst < 3)
             return 255;
-        o -= 2;
-        s1 = s2 = 0;
-        for (i = 0; i < o; ++i) {
-            s1 = add255(s1, fbuf[i]);
-            s2 = add255(s2, s1);
+        dst -= 2;
+        sum1 = sum2 = 0;
+        for (from = 0; from < dst; ++from) {
+            sum1 = add255(sum1, fbuf[from]);
+            sum2 = add255(sum2, sum1);
         }
-        if (fbuf[o] != s1 || fbuf[o + 1] != s2)
+        if (fbuf[dst] != sum1 || fbuf[dst + 1] != sum2)
             return 255;
-        return o;
+        return dst;
+#endif
     }
 }
 
@@ -359,6 +403,9 @@ static uint8_t take(void)
             break;
         case CS_ERROR:
             st.h.err = fbuf[1];
+#ifdef APPLE2GS
+            new_st[0] = new_prev[0] = 1;    /* (st isn't stage there now) */
+#endif
             return 2;
         }
     }

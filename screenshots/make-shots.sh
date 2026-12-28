@@ -66,6 +66,7 @@ o2() {
 run() {
     case $1 in
     apple2) shoot apple2 "$MX" python3 tools/a2sim/a2sim.py r2r/apple2/mule.po build/mule-apple2.map ;;
+    apple2gs) shoot apple2gs "$MX" tools/gsrig/shot.sh ;;
     coco) MAME=${OLD_MAME:-$MAME_DEFAULT} shoot coco "$MX" python3 tools/cocosim/cocosim.py r2r/coco/mule.dsk build/mule-coco.map ;;
     msdos-cga) DOSSIM_MACHINE=ibm5150 DOSSIM_NOFN=1 \
         shoot msdos-cga "$MX" python3 tools/dossim/dossim.py r2r/msdos/mule.exe build/mule-msdos.map ;;
@@ -102,7 +103,7 @@ run() {
 }
 
 MAME_DEFAULT=${MAME:-$HOME/Workspace/mame}
-TARGETS=${*:-apple2 coco msdos-cga msdos-pcjr adam msx atari lynx nes sms atari7800 atari5200 h89 zxspectrum osic1p osic1p-48 intv astrocade channelf arcadia studio2 coleco}
+TARGETS=${*:-apple2 apple2gs coco msdos-cga msdos-pcjr adam msx atari lynx nes sms atari7800 atari5200 h89 zxspectrum osic1p osic1p-48 intv astrocade channelf arcadia studio2 coleco}
 for t in $TARGETS; do
     run "$t" &
 done
